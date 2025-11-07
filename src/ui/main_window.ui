@@ -1,0 +1,504 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ui version="4.0">
+ <class>MainWindow</class>
+ <widget class="QMainWindow" name="MainWindow">
+  <property name="geometry">
+   <rect>
+    <x>0</x>
+    <y>0</y>
+    <width>1400</width>
+    <height>900</height>
+   </rect>
+  </property>
+  <property name="windowTitle">
+   <string>RFID Reader SDK v1.0.1 - MQTT Client</string>
+  </property>
+  <widget class="QWidget" name="centralwidget">
+   <layout class="QHBoxLayout" name="horizontalLayout_main">
+    <item>
+     <widget class="QFrame" name="leftPanel">
+      <property name="minimumSize">
+       <size>
+        <width>200</width>
+        <height>0</height>
+       </size>
+      </property>
+      <property name="maximumSize">
+       <size>
+        <width>16777215</width>
+        <height>16777215</height>
+       </size>
+      </property>
+      <property name="frameShape">
+       <enum>QFrame::StyledPanel</enum>
+      </property>
+      <property name="frameShadow">
+       <enum>QFrame::Raised</enum>
+      </property>
+      <layout class="QVBoxLayout" name="verticalLayout_left">
+       <item>
+        <widget class="QGroupBox" name="filterGroup">
+         <property name="title">
+          <string>Filter Data</string>
+         </property>
+         <layout class="QVBoxLayout" name="verticalLayout_filter">
+          <item>
+           <widget class="QLineEdit" name="filterSearchInput">
+            <property name="placeholderText">
+             <string>Search EPC...</string>
+            </property>
+            <property name="toolTip">
+             <string>Filter table by EPC code</string>
+            </property>
+           </widget>
+          </item>
+         </layout>
+        </widget>
+       </item>
+       <item>
+        <widget class="QGroupBox" name="connectionGroup">
+         <property name="title">
+          <string>Connection Options</string>
+         </property>
+         <layout class="QVBoxLayout" name="verticalLayout_connection">
+          <item>
+           <widget class="QRadioButton" name="radioSerial">
+            <property name="text">
+             <string>Serial COM</string>
+            </property>
+            <property name="toolTip">
+             <string>Connect via Serial COM port</string>
+            </property>
+           </widget>
+          </item>
+          <item>
+           <widget class="QRadioButton" name="radioUSB">
+            <property name="text">
+             <string>USB Connection</string>
+            </property>
+            <property name="toolTip">
+             <string>Connect via USB</string>
+            </property>
+           </widget>
+          </item>
+          <item>
+           <widget class="QRadioButton" name="radioMQTT">
+            <property name="text">
+             <string>MQTT Connection</string>
+            </property>
+            <property name="checked">
+             <bool>true</bool>
+            </property>
+            <property name="toolTip">
+             <string>Connect via MQTT broker</string>
+            </property>
+           </widget>
+          </item>
+          <item>
+           <layout class="QHBoxLayout" name="horizontalLayout_mqtt">
+            <item>
+             <widget class="QLineEdit" name="mqttHostInput">
+              <property name="text">
+               <string>127.0.0.1</string>
+              </property>
+              <property name="placeholderText">
+               <string>Broker Host</string>
+              </property>
+              <property name="toolTip">
+               <string>MQTT broker IP address</string>
+              </property>
+             </widget>
+            </item>
+            <item>
+             <widget class="QLineEdit" name="mqttPortInput">
+              <property name="maximumSize">
+               <size>
+                <width>60</width>
+                <height>16777215</height>
+               </size>
+              </property>
+              <property name="text">
+               <string>1883</string>
+              </property>
+              <property name="toolTip">
+               <string>MQTT broker port</string>
+              </property>
+             </widget>
+            </item>
+           </layout>
+          </item>
+          <item>
+           <widget class="QPushButton" name="btnConnect">
+            <property name="text">
+             <string>Connect</string>
+            </property>
+            <property name="toolTip">
+             <string>Connect to selected device</string>
+            </property>
+           </widget>
+          </item>
+         </layout>
+        </widget>
+       </item>
+       <item>
+        <widget class="QGroupBox" name="cumulativeGroup">
+         <property name="title">
+          <string>Cumulative Display</string>
+         </property>
+         <layout class="QFormLayout" name="formLayout_cumulative">
+          <item row="0" column="0">
+           <widget class="QLabel" name="labelTotalCount">
+            <property name="text">
+             <string>Total Counts:</string>
+            </property>
+            <property name="toolTip">
+             <string>Total number of tags detected</string>
+            </property>
+           </widget>
+          </item>
+          <item row="0" column="1">
+           <widget class="QLabel" name="valueTotalCount">
+            <property name="text">
+             <string>0</string>
+            </property>
+            <property name="font">
+             <font>
+              <weight>75</weight>
+              <bold>true</bold>
+             </font>
+            </property>
+           </widget>
+          </item>
+          <item row="1" column="0">
+           <widget class="QLabel" name="labelUniqueCount">
+            <property name="text">
+             <string>Unique Tags:</string>
+            </property>
+            <property name="toolTip">
+             <string>Number of unique tag EPCs</string>
+            </property>
+           </widget>
+          </item>
+          <item row="1" column="1">
+           <widget class="QLabel" name="valueUniqueCount">
+            <property name="text">
+             <string>0</string>
+            </property>
+            <property name="font">
+             <font>
+              <weight>75</weight>
+              <bold>true</bold>
+             </font>
+            </property>
+           </widget>
+          </item>
+          <item row="2" column="0">
+           <widget class="QLabel" name="labelWorkTime">
+            <property name="text">
+             <string>Work Time (s):</string>
+            </property>
+            <property name="toolTip">
+             <string>Time since reader started</string>
+            </property>
+           </widget>
+          </item>
+          <item row="2" column="1">
+           <widget class="QLabel" name="valueWorkTime">
+            <property name="text">
+             <string>0</string>
+            </property>
+            <property name="font">
+             <font>
+              <weight>75</weight>
+              <bold>true</bold>
+             </font>
+            </property>
+           </widget>
+          </item>
+         </layout>
+        </widget>
+       </item>
+       <item>
+        <spacer name="verticalSpacer">
+         <property name="orientation">
+          <enum>Qt::Vertical</enum>
+         </property>
+         <property name="sizeHint" stdset="0">
+          <size>
+           <width>20</width>
+           <height>40</height>
+          </size>
+         </property>
+        </spacer>
+       </item>
+      </layout>
+     </widget>
+    </item>
+    <item>
+     <widget class="QTabWidget" name="tabWidget">
+      <property name="currentIndex">
+       <number>0</number>
+      </property>
+      <widget class="QWidget" name="tabRFID">
+       <attribute name="title">
+        <string>RFID Inventory</string>
+       </attribute>
+       <layout class="QVBoxLayout" name="verticalLayout_rfid">
+        <item>
+         <widget class="QTableWidget" name="tableRFID">
+          <property name="alternatingRowColors">
+           <bool>true</bool>
+          </property>
+          <property name="selectionBehavior">
+           <enum>QAbstractItemView::SelectRows</enum>
+          </property>
+          <property name="sortingEnabled">
+           <bool>true</bool>
+          </property>
+          <column>
+           <property name="text">
+            <string>Timestamp</string>
+           </property>
+          </column>
+          <column>
+           <property name="text">
+            <string>EPC</string>
+           </property>
+          </column>
+          <column>
+           <property name="text">
+            <string>RSSI (dBm)</string>
+           </property>
+          </column>
+          <column>
+           <property name="text">
+            <string>Device ID</string>
+           </property>
+          </column>
+          <column>
+           <property name="text">
+            <string>Antenna ID</string>
+           </property>
+          </column>
+          <column>
+           <property name="text">
+            <string>Tag Type</string>
+           </property>
+          </column>
+          <column>
+           <property name="text">
+            <string>Count</string>
+           </property>
+          </column>
+         </widget>
+        </item>
+       </layout>
+      </widget>
+      <widget class="QWidget" name="tab24G">
+       <attribute name="title">
+        <string>2.4G Inventory</string>
+       </attribute>
+       <layout class="QVBoxLayout" name="verticalLayout_24g">
+        <item>
+         <widget class="QTableWidget" name="table24G">
+          <property name="alternatingRowColors">
+           <bool>true</bool>
+          </property>
+          <property name="selectionBehavior">
+           <enum>QAbstractItemView::SelectRows</enum>
+          </property>
+          <property name="sortingEnabled">
+           <bool>true</bool>
+          </property>
+          <column>
+           <property name="text">
+            <string>Timestamp</string>
+           </property>
+          </column>
+          <column>
+           <property name="text">
+            <string>EPC</string>
+           </property>
+          </column>
+          <column>
+           <property name="text">
+            <string>RSSI (dBm)</string>
+           </property>
+          </column>
+          <column>
+           <property name="text">
+            <string>Device ID</string>
+           </property>
+          </column>
+          <column>
+           <property name="text">
+            <string>Antenna ID</string>
+           </property>
+          </column>
+          <column>
+           <property name="text">
+            <string>Tag Type</string>
+           </property>
+          </column>
+          <column>
+           <property name="text">
+            <string>Count</string>
+           </property>
+          </column>
+         </widget>
+        </item>
+       </layout>
+      </widget>
+     </widget>
+    </item>
+   </layout>
+  </widget>
+  <widget class="QMenuBar" name="menubar">
+   <property name="geometry">
+    <rect>
+     <x>0</x>
+     <y>0</y>
+     <width>1400</width>
+     <height>21</height>
+    </rect>
+   </property>
+   <widget class="QMenu" name="menuFile">
+    <property name="title">
+     <string>File</string>
+    </property>
+    <addaction name="actionSaveData"/>
+    <addaction name="separator"/>
+    <addaction name="actionExit"/>
+   </widget>
+   <widget class="QMenu" name="menuEdit">
+    <property name="title">
+     <string>Edit</string>
+    </property>
+    <addaction name="actionCopy"/>
+    <addaction name="actionPaste"/>
+    <addaction name="separator"/>
+    <addaction name="actionClearTable"/>
+   </widget>
+   <widget class="QMenu" name="menuSetting">
+    <property name="title">
+     <string>Setting</string>
+    </property>
+    <widget class="QMenu" name="menuUHFReaderParameters">
+     <property name="title">
+      <string>UHF Reader Parameters</string>
+     </property>
+     <addaction name="action2Channel"/>
+     <addaction name="action4Channel"/>
+     <addaction name="action8Channel"/>
+     <addaction name="action16Channel"/>
+    </widget>
+    <addaction name="actionGeneralSettings"/>
+    <addaction name="menuUHFReaderParameters"/>
+    <addaction name="actionReaderReadWrite"/>
+   </widget>
+   <widget class="QMenu" name="menuHelp">
+    <property name="title">
+     <string>Help</string>
+    </property>
+    <addaction name="actionInstruction"/>
+    <addaction name="actionGuideline"/>
+   </widget>
+   <widget class="QMenu" name="menuAbout">
+    <property name="title">
+     <string>About</string>
+    </property>
+    <addaction name="actionAbout"/>
+   </widget>
+   <addaction name="menuFile"/>
+   <addaction name="menuEdit"/>
+   <addaction name="menuSetting"/>
+   <addaction name="menuHelp"/>
+   <addaction name="menuAbout"/>
+  </widget>
+  <widget class="QStatusBar" name="statusbar"/>
+  <action name="actionSaveData">
+   <property name="text">
+    <string>Save Data</string>
+   </property>
+   <property name="shortcut">
+    <string>Ctrl+S</string>
+   </property>
+  </action>
+  <action name="actionExit">
+   <property name="text">
+    <string>Exit</string>
+   </property>
+   <property name="shortcut">
+    <string>Alt+F4</string>
+   </property>
+  </action>
+  <action name="actionCopy">
+   <property name="text">
+    <string>Copy Data</string>
+   </property>
+   <property name="shortcut">
+    <string>Ctrl+C</string>
+   </property>
+  </action>
+  <action name="actionPaste">
+   <property name="text">
+    <string>Paste Data</string>
+   </property>
+   <property name="shortcut">
+    <string>Ctrl+V</string>
+   </property>
+  </action>
+  <action name="actionClearTable">
+   <property name="text">
+    <string>Clear Table</string>
+   </property>
+  </action>
+  <action name="actionGeneralSettings">
+   <property name="text">
+    <string>General Parameter Setting</string>
+   </property>
+  </action>
+  <action name="action2Channel">
+   <property name="text">
+    <string>2 Channel</string>
+   </property>
+  </action>
+  <action name="action4Channel">
+   <property name="text">
+    <string>4 Channel</string>
+   </property>
+  </action>
+  <action name="action8Channel">
+   <property name="text">
+    <string>8 Channel</string>
+   </property>
+  </action>
+  <action name="action16Channel">
+   <property name="text">
+    <string>16 Channel</string>
+   </property>
+  </action>
+  <action name="actionReaderReadWrite">
+   <property name="text">
+    <string>Reader Read/Write Function</string>
+   </property>
+  </action>
+  <action name="actionInstruction">
+   <property name="text">
+    <string>Instruction</string>
+   </property>
+  </action>
+  <action name="actionGuideline">
+   <property name="text">
+    <string>Guideline</string>
+   </property>
+  </action>
+  <action name="actionAbout">
+   <property name="text">
+    <string>About</string>
+   </property>
+  </action>
+ </widget>
+ <resources/>
+ <connections/>
+</ui>

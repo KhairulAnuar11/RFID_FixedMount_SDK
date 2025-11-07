@@ -1,0 +1,23 @@
+{
+  "broker_host": "127.0.0.1",
+  "broker_port": 1883,
+  "topics": [
+    "rfid/+/tags"
+  ],
+  "client_id": "rfid_sdk_client",
+  "keepalive": 60,
+  "username": "",
+  "password": "",
+  "database_path": "data/rfid_readings.db",
+  "ui_settings": {
+    "refresh_rate_ms": 100,
+    "max_display_rows": 1000,
+    "window_title": "RFID Reader SDK v1.0.2"
+  },
+  "reading_active": true,
+  "reader_mode": "multiple",
+  "mqtt_publish_enabled": true,
+  "mqtt_publish_topic": "rfid/data/tags",
+  "mqtt_command_topic": "rfid/commands/#",
+  "hardware_source": "mqtt"
+}
