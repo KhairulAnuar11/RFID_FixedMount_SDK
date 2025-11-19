@@ -102,7 +102,7 @@ class Logger:
         """Log MQTT connection status change"""
         status = "Connected" if connected else "Disconnected"
         Logger.get_logger().info(
-            f"MQTT {status} - Broker: {broker}:{port}"
+            f"[MQTT] {status} - Broker: {broker}:{port}"
         )
     
     @staticmethod
@@ -180,6 +180,23 @@ class Logger:
     def success_gui(self, message: str):
         """Log success message to GUI"""
         self.log_to_gui(message, LogLevel.SUCCESS)
+    
+    # Connection domain-specific logging methods (v1.0.3)
+    def log_serial(self, message: str, level: LogLevel = LogLevel.INFO):
+        """Log message for Serial COM connection"""
+        self.log_to_gui(f"[SERIAL] {message}", level)
+    
+    def log_usb(self, message: str, level: LogLevel = LogLevel.INFO):
+        """Log message for USB connection"""
+        self.log_to_gui(f"[USB] {message}", level)
+    
+    def log_tcp(self, message: str, level: LogLevel = LogLevel.INFO):
+        """Log message for TCP/IP connection"""
+        self.log_to_gui(f"[TCP] {message}", level)
+    
+    def log_mqtt(self, message: str, level: LogLevel = LogLevel.INFO):
+        """Log message for MQTT network operations"""
+        self.log_to_gui(f"[MQTT] {message}", level)
     
     def clear_history(self):
         """Clear log history"""

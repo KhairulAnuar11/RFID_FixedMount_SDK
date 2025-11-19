@@ -1,0 +1,1226 @@
+[33mtag v1.0.2[m
+Tagger: RFID SDK User <rfid-sdk@fixmount.local>
+Date:   Fri Nov 7 11:38:02 2025 +0800
+
+Base stable release with MQTT, Serial COM, and USB integration
+
+[33mcommit 774373aef097c094002e6167ed40ba74e65991a2[m[33m ([m[1;36mHEAD[m[33m -> [m[1;32mmain[m[33m, [m[1;33mtag: [m[1;33mv1.0.2[m[33m, [m[1;31morigin/main[m[33m)[m
+Author: RFID SDK User <rfid-sdk@fixmount.local>
+Date:   Fri Nov 7 11:38:02 2025 +0800
+
+    Initial commit - RFID Reader SDK v1.0.2 base structure
+
+[1mdiff --git a/.gitignore b/.gitignore[m
+[1mnew file mode 100644[m
+[1mindex 0000000..3aa68eb[m
+[1m--- /dev/null[m
+[1m+++ b/.gitignore[m
+[36m@@ -0,0 +1,85 @@[m
+[32m+[m[32m# Python[m
+[32m+[m[32m__pycache__/[m
+[32m+[m[32m*.py[cod][m
+[32m+[m[32m*$py.class[m
+[32m+[m[32m*.so[m
+[32m+[m[32m.Python[m
+[32m+[m[32m*.egg[m
+[32m+[m[32m*.egg-info/[m
+[32m+[m[32mdist/[m
+[32m+[m[32mbuild/[m
+[32m+[m[32meggs/[m
+[32m+[m[32m.eggs/[m
+[32m+[m[32mlib/[m
+[32m+[m[32mlib64/[m
+[32m+[m[32mparts/[m
+[32m+[m[32msdist/[m
+[32m+[m[32mvar/[m
+[32m+[m[32mwheels/[m
+[32m+[m[32mpip-wheel-metadata/[m
+[32m+[m[32m*.manifest[m
+[32m+[m[32m*.spec[m
+[32m+[m
+[32m+[m[32m# Virtual Environment[m
+[32m+[m[32mvenv/[m
+[32m+[m[32mENV/[m
+[32m+[m[32menv/[m
+[32m+[m[32m.venv[m
+[32m+[m
+[32m+[m[32m# PyQt[m
+[32m+[m[32m*.ui~[m
+[32m+[m[32m*.qrc~[m
+[32m+[m
+[32m+[m[32m# IDE[m
+[32m+[m[32m.vscode/[m
+[32m+[m[32m.idea/[m
+[32m+[m[32m*.swp[m
+[32m+[m[32m*.swo[m
+[32m+[m[32m*~[m
+[32m+[m[32m.DS_Store[m
+[32m+[m
+[32m+[m[32m# Logs[m
+[32m+[m[32m*.log[m
+[32m+[m[32mlogs/[m
+[32m+[m[32m*.log.*[m
+[32m+[m
+[32m+[m[32m# Database[m
+[32m+[m[32m*.db[m
+[32m+[m[32m*.db-journal[m
+[32m+[m[32m*.sqlite[m
+[32m+[m[32m*.sqlite3[m
+[32m+[m[32mdata/*.db[m
+[32m+[m[32m!data/.gitkeep[m
+[32m+[m
+[32m+[m[32m# Build artifacts[m
+[32m+[m[32m*.exe[m
+[32m+[m[32m*.msi[m
+[32m+[m[32m*.zip[m
+[32m+[m[32m*.tar.gz[m
+[32m+[m
+[32m+[m[32m# OS[m
+[32m+[m[32mThumbs.db[m
+[32m+[m[32mdesktop.ini[m
+[32m+[m[32m.DS_Store[m
+[32m+[m
+[32m+[m[32m# Project specific[m
+[32m+[m[32mconfig/config.json.local[m
+[32m+[m[32m*.backup[m
+[32m+[m[32m*.bak[m
+[32m+[m[32mtemp/[m
+[32m+[m[32mtmp/[m
+[32m+[m
+[32m+[m[32m# Documentation build[m
+[32m+[m[32mdocs/_build/[m
+[32m+[m[32mdocs/.doctrees/[m
+[32m+[m
+[32m+[m[32m# Testing[m
+[32m+[m[32m.pytest_cache/[m
+[32m+[m[32m.coverage[m
+[32m+[m[32mhtmlcov/[m
+[32m+[m[32m.tox/[m
+[32m+[m
+[32m+[m[32m# PyInstaller[m
+[32m+[m[32m*.pyc[m
+[32m+[m[32mbuild/[m
+[32m+[m[32mdist/[m
+[1mdiff --git a/FINAL_LAYOUT.md b/FINAL_LAYOUT.md[m
+[1mnew file mode 100644[m
+[1mindex 0000000..0283884[m
+[1m--- /dev/null[m
+[1m+++ b/FINAL_LAYOUT.md[m
+[36m@@ -0,0 +1,232 @@[m
+[32m+[m[32m# Final UI Layout - RFID SDK v1.0.1[m
+[32m+[m
+[32m+[m[32m## Complete Layout Structure[m
+[32m+[m
+[32m+[m[32m```[m
+[32m+[m[32m┌─────────────────────────────────────────────────────────────────┐[m
+[32m+[m[32m│  Menu Bar: File | Edit | Settings | Help | About                │[m
+[32m+[m[32m├──────────────┬──────────────────────────────────────────────────┤[m
+[32m+[m[32m│              │                                                   │[m
+[32m+[m[32m│  Left Panel  │            RFID / 2.4G Inventory                 │[m
+[32m+[m[32m│  (280px)     │              (TabWidget)                         │[m
+[32m+[m[32m│              │                                                   │[m
+[32m+[m[32m│ ┌──────────┐ │  ┌──────────────────────────────────────────┐   │[m
+[32m+[m[32m│ │ Filter   │ │  │ [RFID Inventory] [2.4G Inventory]        │   │[m
+[32m+[m[32m│ │ Data     │ │  │                                          │   │[m
+[32m+[m[32m│ └──────────┘ │  │  ┌────────────────────────────────────┐  │   │[m
+[32m+[m[32m│              │  │  │ Timestamp | EPC | RSSI | Device ... │  │   │[m
+[32m+[m[32m│ ┌──────────┐ │  │  ├────────────────────────────────────┤  │   │[m
+[32m+[m[32m│ │Connection│ │  │  │ 2025-01-04 | E200... | -45 | ...   │  │   │[m
+[32m+[m[32m│ │ Options  │ │  │  │ 2025-01-04 | E200... | -48 | ...   │  │   │[m
+[32m+[m[32m│ │ • Serial │ │  │  │            ...                       │  │   │[m
+[32m+[m[32m│ │ • USB    │ │  │  │                                      │  │   │[m
+[32m+[m[32m│ │ • MQTT   │ │  │  └────────────────────────────────────┘  │   │[m
+[32m+[m[32m│ │ [Host]   │ │  │                                          │   │[m
+[32m+[m[32m│ │ [Connect]│ │  └──────────────────────────────────────────┘   │[m
+[32m+[m[32m│ │ ● Status │ │                                                   │[m
+[32m+[m[32m│ └──────────┘ │                                                   │[m
+[32m+[m[32m│              │                                                   │[m
+[32m+[m[32m│ ┌──────────┐ │                                                   │[m
+[32m+[m[32m│ │Cumulative│ │                                                   │[m
+[32m+[m[32m│ │ Display  │ │                                                   │[m
+[32m+[m[32m│ │Total: 0  │ │                                                   │[m
+[32m+[m[32m│ │Unique: 0 │ │                                                   │[m
+[32m+[m[32m│ └──────────┘ │                                                   │[m
+[32m+[m[32m│              │                                                   │[m
+[32m+[m[32m│ ┌──────────┐ │                                                   │[m
+[32m+[m[32m│ │  Read    │ │                                                   │[m
+[32m+[m[32m│ │ Control  │ │                                                   │[m
+[32m+[m[32m│ │[▶ Start] │ │                                                   │[m
+[32m+[m[32m│ │[⏸ Stop]  │ │                                                   │[m
+[32m+[m[32m│ │● Stopped │ │                                                   │[m
+[32m+[m[32m│ └──────────┘ │                                                   │[m
+[32m+[m[32m│              │                                                   │[m
+[32m+[m[32m│   (spacer)   │                                                   │[m
+[32m+[m[32m│              │                                                   │[m
+[32m+[m[32m├──────────────┴───────────────────────────────────────────────────┤[m
+[32m+[m[32m│ ┌─ Error Log / System Messages ─────────────────────────────┐   │[m
+[32m+[m[32m│ │ [2025-01-04 08:00:00] [SUCCESS] Connected via MQTT         │   │[m
+[32m+[m[32m│ │ [2025-01-04 08:00:05] [INFO] Reading started                │   │[m
+[32m+[m[32m│ │ [2025-01-04 08:00:10] [WARNING] Low RSSI detected           │   │[m
+[32m+[m[32m│ │                                                [Clear Log]   │   │[m
+[32m+[m[32m│ └────────────────────────────────────────────────────────────┘   │[m
+[32m+[m[32m├──────────────────────────────────────────────────────────────────┤[m
+[32m+[m[32m│  Status Bar: Connected to MQTT broker                            │[m
+[32m+[m[32m└──────────────────────────────────────────────────────────────────┘[m
+[32m+[m[32m```[m
+[32m+[m
+[32m+[m[32m---[m
+[32m+[m
+[32m+[m[32m## Key Features[m
+[32m+[m
+[32m+[m[32m### 1. Left Panel (Fixed Width: 280px)[m
+[32m+[m[32m- **Filter Data** - Search by EPC[m
+[32m+[m[32m- **Connection Options** - Serial/USB/MQTT selection[m
+[32m+[m[32m- **Cumulative Display** - Total & Unique counts[m
+[32m+[m[32m- **Read Control** - Start/Stop buttons with status ← NEW in v1.0.1[m
+[32m+[m[32m- Spacer (pushes content to top)[m
+[32m+[m
+[32m+[m[32m### 2. Main Content Area (Right Side)[m
+[32m+[m[32m- **RFID/2.4G Inventory Tabs** - Dual inventory system[m
+[32m+[m[32m- Tables with sortable columns[m
+[32m+[m[32m- Real-time tag updates[m
+[32m+[m[32m- Row highlighting (green=new, yellow=updated)[m
+[32m+[m
+[32m+[m[32m### 3. Error Log Panel (Bottom, Full Width)[m
+[32m+[m[32m- **White background** with dark text ← UPDATED in v1.0.1[m
+[32m+[m[32m- Color-coded messages:[m
+[32m+[m[32m  - 🔴 Red = Error[m
+[32m+[m[32m  - 🟠 Orange = Warning[m
+[32m+[m[32m  - 🟢 Green = Success[m
+[32m+[m[32m  - ⚪ Gray = Info[m
+[32m+[m[32m- Auto-scroll to latest[m
+[32m+[m[32m- Clear button[m
+[32m+[m[32m- Max 500 messages[m
+[32m+[m[32m- **Positioned at bottom under inventory tabs** ← FIXED[m
+[32m+[m
+[32m+[m[32m---[m
+[32m+[m
+[32m+[m[32m## Layout Flow[m
+[32m+[m
+[32m+[m[32m```[m
+[32m+[m[32mVertical Flow:[m
+[32m+[m[32m1. Menu Bar (top)[m
+[32m+[m[32m2. Main Content (horizontal split):[m
+[32m+[m[32m   ├─ Left Panel (vertical stack)[m
+[32m+[m[32m   └─ Right Area (vertical stack):[m
+[32m+[m[32m      ├─ Inventory Tabs (expands)[m
+[32m+[m[32m      └─ Error Log (fixed ~150px height)[m
+[32m+[m[32m3. Status Bar (bottom)[m
+[32m+[m[32m```[m
+[32m+[m
+[32m+[m[32m---[m
+[32m+[m
+[32m+[m[32m## Responsive Behavior[m
+[32m+[m
+[32m+[m[32m### Left Panel[m
+[32m+[m[32m- **Fixed width**: 280px[m
+[32m+[m[32m- **Min width**: 280px[m
+[32m+[m[32m- **Max width**: 280px[m
+[32m+[m[32m- Scrollable if content overflows[m
+[32m+[m
+[32m+[m[32m### Inventory Tabs[m
+[32m+[m[32m- **Expands** to fill available vertical space[m
+[32m+[m[32m- Horizontal stretch to fill width[m
+[32m+[m[32m- Tables auto-resize columns[m
+[32m+[m
+[32m+[m[32m### Error Log[m
+[32m+[m[32m- **Fixed height**: 150px max[m
+[32m+[m[32m- Full width (minus left panel)[m
+[32m+[m[32m- Scrollable when content overflows[m
+[32m+[m[32m- Always visible at bottom[m
+[32m+[m
+[32m+[m[32m---[m
+[32m+[m
+[32m+[m[32m## Color Scheme[m
+[32m+[m
+[32m+[m[32m### Main Theme[m
+[32m+[m[32m- Background: `#f5f5f7` (light gray)[m
+[32m+[m[32m- Panel background: `white`[m
+[32m+[m[32m- Borders: `#ddd` (light border)[m
+[32m+[m[32m- Text: `#333` (dark gray)[m
+[32m+[m
+[32m+[m[32m### Buttons[m
+[32m+[m[32m- Primary (Start): `#4CAF50` (green)[m
+[32m+[m[32m- Danger (Stop): `#f44336` (red)[m
+[32m+[m[32m- Disabled: `#bdbdbd` (gray)[m
+[32m+[m
+[32m+[m[32m### Error Log Colors[m
+[32m+[m[32m- Error: `#dc3545` (Bootstrap red)[m
+[32m+[m[32m- Warning: `#ff8800` (bright orange)[m
+[32m+[m[32m- Success: `#28a745` (Bootstrap green)[m
+[32m+[m[32m- Info: `#6c757d` (Bootstrap gray)[m
+[32m+[m
+[32m+[m[32m### Status Indicators[m
+[32m+[m[32m- Connected: Green dot[m
+[32m+[m[32m- Disconnected: Red dot[m
+[32m+[m[32m- Reading: Green text[m
+[32m+[m[32m- Stopped: Red text[m
+[32m+[m
+[32m+[m[32m---[m
+[32m+[m
+[32m+[m[32m## Keyboard Shortcuts[m
+[32m+[m
+[32m+[m[32m| Shortcut | Action |[m
+[32m+[m[32m|----------|--------|[m
+[32m+[m[32m| Ctrl+S | Save Data |[m
+[32m+[m[32m| Ctrl+E | Export Menu |[m
+[32m+[m[32m| Ctrl+C | Copy Selection |[m
+[32m+[m[32m| Ctrl+V | Paste |[m
+[32m+[m[32m| Ctrl+R | **Start Reading** |[m
+[32m+[m[32m| Ctrl+T | **Stop Reading** |[m
+[32m+[m[32m| Ctrl+Q | Quit |[m
+[32m+[m
+[32m+[m[32m---[m
+[32m+[m
+[32m+[m[32m## Changes from v1.0.0[m
+[32m+[m
+[32m+[m[32m### Added (v1.0.1)[m
+[32m+[m[32m1. ✅ **Read Control Widget** in left panel[m
+[32m+[m[32m2. ✅ **Error Log Panel** at bottom[m
+[32m+[m[32m3. ✅ White background for error log[m
+[32m+[m[32m4. ✅ Version history in About dialog[m
+[32m+[m
+[32m+[m[32m### Modified (v1.0.1)[m
+[32m+[m[32m1. ✅ Layout restructured for bottom error log[m
+[32m+[m[32m2. ✅ Left panel now has 4 sections (was 3)[m
+[32m+[m[32m3. ✅ About dialog is scrollable with version history[m
+[32m+[m
+[32m+[m[32m### Unchanged[m
+[32m+[m[32m1. ✅ All original features working[m
+[32m+[m[32m2. ✅ MQTT/Serial/USB connection options[m
+[32m+[m[32m3. ✅ Dual inventory tabs[m
+[32m+[m[32m4. ✅ Export functionality[m
+[32m+[m[32m5. ✅ Filter and search[m
+[32m+[m
+[32m+[m[32m---[m
+[32m+[m
+[32m+[m[32m## Testing Checklist[m
+[32m+[m
+[32m+[m[32m### Layout Verification[m
+[32m+[m[32m- [ ] Left panel shows all 4 sections in order[m
+[32m+[m[32m- [ ] Read Control appears under Cumulative Display[m
+[32m+[m[32m- [ ] Inventory tabs fill vertical space[m
+[32m+[m[32m- [ ] Error log appears at bottom[m
+[32m+[m[32m- [ ] Error log spans full width (except left panel)[m
+[32m+[m[32m- [ ] No layout overlap or clipping[m
+[32m+[m
+[32m+[m[32m### Functionality[m
+[32m+[m[32m- [ ] Start/Stop buttons work[m
+[32m+[m[32m- [ ] Error messages appear in log[m
+[32m+[m[32m- [ ] Clear log button works[m
+[32m+[m[32m- [ ] Color coding correct (red/orange/green/gray)[m
+[32m+[m[32m- [ ] White background readable[m
+[32m+[m[32m- [ ] Scroll works when many messages[m
+[32m+[m
+[32m+[m[32m### Window Resize[m
+[32m+[m[32m- [ ] Left panel stays 280px width[m
+[32m+[m[32m- [ ] Inventory tabs resize properly[m
+[32m+[m[32m- [ ] Error log maintains height[m
+[32m+[m[32m- [ ] No visual glitches on resize[m
+[32m+[m
+[32m+[m[32m---[m
+[32m+[m
+[32m+[m[32m## Quick Test Commands[m
+[32m+[m
+[32m+[m[32m```bash[m
+[32m+[m[32m# Navigate to project[m
+[32m+[m[32mcd "C:\Users\Bing\Documents\Work_Khairul\Fixmount Project\SrDemo_ENGLISH\RFID_SDK\src"[m
+[32m+[m
+[32m+[m[32m# Run application[m
+[32m+[m[32mpython main.py[m
+[32m+[m
+[32m+[m[32m# Or use batch file[m
+[32m+[m[32mcd ..[m
+[32m+[m[32mlaunch_app.bat[m
+[32m+[m[32m```[m
+[32m+[m
+[32m+[m[32m---[m
+[32m+[m
+[32m+[m[32m**Status:** ✅ Final layout implemented[m[41m  [m
+[32m+[m[32m**Version:** 1.0.1[m[41m  [m
+[32m+[m[32m**Last Updated:** 2025-01-04[m[41m  [m
+[1mdiff --git a/GIT_AUTOMATION_GUIDE.md b/GIT_AUTOMATION_GUIDE.md[m
+[1mnew file mode 100644[m
+[1mindex 0000000..96be029[m
+[1m--- /dev/null[m
+[1m+++ b/GIT_AUTOMATION_GUIDE.md[m
+[36m@@ -0,0 +1,501 @@[m
+[32m+[m[32m# Git Automation Guide - RFID Reader SDK[m
+[32m+[m
+[32m+[m[32m## 📋 Overview[m
+[32m+[m
+[32m+[m[32mComprehensive Git automation system for version control, release management, and GitHub synchronization.[m
+[32m+[m
+[32m+[m[32m**Key Features**:[m
+[32m+[m[32m- ✅ Automatic repository initialization[m
+[32m+[m[32m- ✅ Version detection from source files[m
+[32m+[m[32m- ✅ Automated release branching and tagging[m
+[32m+[m[32m- ✅ GitHub synchronization[m
+[32m+[m[32m- ✅ Professional `.gitignore` configuration[m
+[32m+[m
+[32m+[m[32m---[m
+[32m+[m
+[32m+[m[32m## 🚀 Quick Start[m
+[32m+[m
+[32m+[m[32m### 1️⃣ Initialize Repository (First Time)[m
+[32m+[m
+[32m+[m[32m```powershell[m
+[32m+[m[32m# Navigate to project directory[m
+[32m+[m[32mcd "C:\Users\Bing\Documents\Work_Khairul\Fixmount Project\RFID_SDK"[m
+[32m+[m
+[32m+[m[32m# Initialize Git repository[m
+[32m+[m[32m.\git_automation.ps1 -Action init[m
+[32m+[m[32m```[m
+[32m+[m
+[32m+[m[32m**What it does**:[m
+[32m+[m[32m- Creates `.git` repository[m
+[32m+[m[32m- Adds all project files[m
+[32m+[m[32m- Creates initial commit: "Initial commit - RFID Reader SDK v1.0.2 base structure"[m
+[32m+[m[32m- Tags as `v1.0.2`[m
+[32m+[m[32m- Sets up `.gitignore`[m
+[32m+[m
+[32m+[m[32m---[m
+[32m+[m
+[32m+[m[32m### 2️⃣ Connect to GitHub[m
+[32m+[m
+[32m+[m[32m**Step 1**: Create GitHub repository[m
+[32m+[m[32m1. Go to https://github.com/new[m
+[32m+[m[32m2. Repository name: `RFID_FixedMount_SDK`[m
+[32m+[m[32m3. Privacy: **Private** (recommended)[m
+[32m+[m[32m4. Don't initialize with README (already have files)[m
+[32m+[m[32m5. Click "Create repository"[m
+[32m+[m
+[32m+[m[32m**Step 2**: Link local repo to GitHub[m
+[32m+[m[32m```powershell[m
+[32m+[m[32m.\git_automation.ps1 -Action push -RemoteURL "https://github.com/YOUR_USERNAME/RFID_FixedMount_SDK.git"[m
+[32m+[m[32m```[m
+[32m+[m
+[32m+[m[32mReplace `YOUR_USERNAME` with your GitHub username.[m
+[32m+[m
+[32m+[m[32m---[m
+[32m+[m
+[32m+[m[32m### 3️⃣ Check Repository Status[m
+[32m+[m
+[32m+[m[32m```powershell[m
+[32m+[m[32m.\git_automation.ps1 -Action status[m
+[32m+[m[32m```[m
+[32m+[m
+[32m+[m[32m**Output**:[m
+[32m+[m[32m```[m
+[32m+[m[32mℹ️  === Git Repository Status ===[m
+[32m+[m
+[32m+[m[32mℹ️  Current Branch: main[m
+[32m+[m
+[32m+[m[32mℹ️  Latest Commits:[m
+[32m+[m[32mabc1234 (HEAD -> main, tag: v1.0.2) Initial commit - RFID Reader SDK v1.0.2 base structure[m
+[32m+[m
+[32m+[m[32mℹ️  Tags:[m
+[32m+[m[32m  📌 v1.0.2[m
+[32m+[m
+[32m+[m[32mℹ️  Remote Repository:[m
+[32m+[m[32m  origin  https://github.com/user/RFID_FixedMount_SDK.git (fetch)[m
+[32m+[m[32m  origin  https://github.com/user/RFID_FixedMount_SDK.git (push)[m
+[32m+[m
+[32m+[m[32mℹ️  Working Directory Status:[m
+[32m+[m[32m(no changes)[m
+[32m+[m
+[32m+[m[32mℹ️  Current Version: v1.0.2[m
+[32m+[m[32m```[m
+[32m+[m
+[32m+[m[32m---[m
+[32m+[m
+[32m+[m[32m## 🔄 Version Management[m
+[32m+[m
+[32m+[m[32m### Automatic Version Detection[m
+[32m+[m
+[32m+[m[32mThe script automatically detects the current version from:[m
+[32m+[m[32m1. `src/config.py` - Line containing `version = "X.Y.Z"`[m
+[32m+[m[32m2. `launch_app.bat` - Line containing `vX.Y.Z`[m
+[32m+[m
+[32m+[m[32m### Manual Version Bump[m
+[32m+[m
+[32m+[m[32mWhen you're ready to release a new version:[m
+[32m+[m
+[32m+[m[32m```powershell[m
+[32m+[m[32m# Update version to 1.0.3[m
+[32m+[m[32m.\git_automation.ps1 -Action version-bump -NewVersion "1.0.3"[m
+[32m+[m[32m```[m
+[32m+[m
+[32m+[m[32m**What it does**:[m
+[32m+[m[32m1. Creates branch: `release/v1.0.3`[m
+[32m+[m[32m2. Commits all changes: "Version bump to v1.0.3 - includes feature updates and fixes"[m
+[32m+[m[32m3. Tags as `v1.0.3`[m
+[32m+[m[32m4. Pushes branch to GitHub[m
+[32m+[m[32m5. Pushes tag to GitHub[m
+[32m+[m[32m6. Merges to `main` branch[m
+[32m+[m[32m7. Pushes `main` to GitHub[m
+[32m+[m
+[32m+[m[32m---[m
+[32m+[m
+[32m+[m[32m### Auto Version Detection & Release[m
+[32m+[m
+[32m+[m[32m```powershell[m
+[32m+[m[32m# Automatically detect version changes[m
+[32m+[m[32m.\git_automation.ps1 -Action auto[m
+[32m+[m[32m```[m
+[32m+[m
+[32m+[m[32m**What it does**:[m
+[32m+[m[32m- Detects version from source files[m
+[32m+[m[32m- Compares with latest Git tag[m
+[32m+[m[32m- If version changed → prompts to create release[m
+[32m+[m[32m- If version matches → shows status[m
+[32m+[m
+[32m+[m[32m**Example**:[m
+[32m+[m[32m```[m
+[32m+[m[32mℹ️  Code version: v1.0.3[m
+[32m+[m[32mℹ️  Latest tag: v1.0.2[m
+[32m+[m[32m⚠️  Version mismatch detected![m
+[32m+[m[32mℹ️  This appears to be a new version: v1.0.3[m
+[32m+[m[32mCreate new release? (y/n): y[m
+[32m+[m[32m```[m
+[32m+[m
+[32m+[m[32m---[m
+[32m+[m
+[32m+[m[32m## 📂 What Gets Tracked[m
+[32m+[m
+[32m+[m[32m### ✅ Files Included in Git[m
+[32m+[m
+[32m+[m[32m- All source code (`src/**/*.py`)[m
+[32m+[m[32m- UI files (`src/ui/**/*.ui`, `src/ui/**/*.py`)[m
+[32m+[m[32m- Configuration templates (`config/config.json`)[m
+[32m+[m[32m- Documentation (`docs/**/*.md`)[m
+[32m+[m[32m- Scripts (`*.ps1`, `*.bat`)[m
+[32m+[m[32m- Requirements (`requirements.txt`)[m
+[32m+[m[32m- README and guides[m
+[32m+[m
+[32m+[m[32m### ❌ Files Excluded (`.gitignore`)[m
+[32m+[m
+[32m+[m[32m- Python cache (`__pycache__/`, `*.pyc`)[m
+[32m+[m[32m- Virtual environments (`venv/`, `env/`)[m
+[32m+[m[32m- Database files (`*.db`, `data/*.db`)[m
+[32m+[m[32m- Log files (`*.log`, `logs/`)[m
+[32m+[m[32m- Build artifacts (`dist/`, `build/`, `*.exe`)[m
+[32m+[m[32m- IDE files (`.vscode/`, `.idea/`)[m
+[32m+[m[32m- OS files (`Thumbs.db`, `.DS_Store`)[m
+[32m+[m
+[32m+[m[32m---[m
+[32m+[m
+[32m+[m[32m## 🎯 Workflow Examples[m
+[32m+[m
+[32m+[m[32m### Scenario 1: New Feature Development[m
+[32m+[m
+[32m+[m[32m```powershell[m
+[32m+[m[32m# 1. Check current status[m
+[32m+[m[32m.\git_automation.ps1 -Action status[m
+[32m+[m
+[32m+[m[32m# 2. Make code changes...[m
+[32m+[m[32m# (Edit files, add features, fix bugs)[m
+[32m+[m
+[32m+[m[32m# 3. Update version in src/config.py[m
+[32m+[m[32m# Change: version = "1.0.3"[m
+[32m+[m
+[32m+[m[32m# 4. Commit and release[m
+[32m+[m[32m.\git_automation.ps1 -Action version-bump -NewVersion "1.0.3"[m
+[32m+[m[32m```[m
+[32m+[m
+[32m+[m[32m---[m
+[32m+[m
+[32m+[m[32m### Scenario 2: Daily Development[m
+[32m+[m
+[32m+[m[32m```bash[m
+[32m+[m[32m# Regular Git commands work normally[m
+[32m+[m[32mgit add .[m
+[32m+[m[32mgit commit -m "Fix MQTT connection bug"[m
+[32m+[m[32mgit push[m
+[32m+[m
+[32m+[m[32m# When ready to release, use automation[m
+[32m+[m[32m.\git_automation.ps1 -Action version-bump -NewVersion "1.0.3"[m
+[32m+[m[32m```[m
+[32m+[m
+[32m+[m[32m---[m
+[32m+[m
+[32m+[m[32m### Scenario 3: Checking Version Status[m
+[32m+[m
+[32m+[m[32m```powershell[m
+[32m+[m[32m# Quick check if version needs updating[m
+[32m+[m[32m.\git_automation.ps1 -Action auto[m
+[32m+[m
+[32m+[m[32m# If versions match → everything is synced[m
+[32m+[m[32m# If mismatch → create release[m
+[32m+[m[32m```[m
+[32m+[m
+[32m+[m[32m---[m
+[32m+[m
+[32m+[m[32m## 🔧 Advanced Usage[m
+[32m+[m
+[32m+[m[32m### Custom Remote URL[m
+[32m+[m
+[32m+[m[32m```powershell[m
+[32m+[m[32m# Use SSH instead of HTTPS[m
+[32m+[m[32m.\git_automation.ps1 -Action push -RemoteURL "git@github.com:user/RFID_FixedMount_SDK.git"[m
+[32m+[m[32m```[m
+[32m+[m
+[32m+[m[32m### View All Tags[m
+[32m+[m
+[32m+[m[32m```powershell[m
+[32m+[m[32mgit tag -l[m
+[32m+[m[32m# Output:[m
+[32m+[m[32m# v1.0.0[m
+[32m+[m[32m# v1.0.1[m
+[32m+[m[32m# v1.0.2[m
+[32m+[m[32m```[m
+[32m+[m
+[32m+[m[32m### View Tag Details[m
+[32m+[m
+[32m+[m[32m```powershell[m
+[32m+[m[32mgit show v1.0.2[m
+[32m+[m[32m```[m
+[32m+[m
+[32m+[m[32m### Cherry-pick from Release Branch[m
+[32m+[m
+[32m+[m[32m```powershell[m
+[32m+[m[32m# Switch to specific release[m
+[32m+[m[32mgit checkout release/v1.0.3[m
+[32m+[m
+[32m+[m[32m# Make hotfix[m
+[32m+[m[32mgit cherry-pick <commit-hash>[m
+[32m+[m
+[32m+[m[32m# Merge back[m
+[32m+[m[32mgit checkout main[m
+[32m+[m[32mgit merge release/v1.0.3[m
+[32m+[m[32m```[m
+[32m+[m
+[32m+[m[32m---[m
+[32m+[m
+[32m+[m[32m## 📊 Git Branching Strategy[m
+[32m+[m
+[32m+[m[32m### Main Branch (`main`)[m
+[32m+[m[32m- **Purpose**: Stable production-ready code[m
+[32m+[m[32m- **Protected**: Should only receive merges from release branches[m
+[32m+[m[32m- **Always deployable**: Every commit is a release[m
+[32m+[m
+[32m+[m[32m### Release Branches (`release/vX.Y.Z`)[m
+[32m+[m[32m- **Purpose**: Prepare specific version for release[m
+[32m+[m[32m- **Naming**: `release/v1.0.3`, `release/v1.1.0`[m
+[32m+[m[32m- **Lifecycle**: Created → Tagged → Merged → Deleted[m
+[32m+[m[32m- **Contains**: Version bump, final fixes, release notes[m
+[32m+[m
+[32m+[m[32m### Feature Branches (Optional)[m
+[32m+[m[32m```powershell[m
+[32m+[m[32m# Create feature branch manually[m
+[32m+[m[32mgit checkout -b feature/mqtt-reconnect[m
+[32m+[m
+[32m+[m[32m# Work on feature...[m
+[32m+[m[32mgit commit -m "Add MQTT auto-reconnect"[m
+[32m+[m
+[32m+[m[32m# Merge to main[m
+[32m+[m[32mgit checkout main[m
+[32m+[m[32mgit merge feature/mqtt-reconnect[m
+[32m+[m[32mgit push[m
+[32m+[m[32m```[m
+[32m+[m
+[32m+[m[32m---[m
+[32m+[m
+[32m+[m[32m## 🏷️ Version Tagging Convention[m
+[32m+[m
+[32m+[m[32m### Semantic Versioning: `vX.Y.Z`[m
+[32m+[m
+[32m+[m[32m- **X (Major)**: Breaking changes (v2.0.0)[m
+[32m+[m[32m- **Y (Minor)**: New features, backward compatible (v1.1.0)[m
+[32m+[m[32m- **Z (Patch)**: Bug fixes, backward compatible (v1.0.3)[m
+[32m+[m
+[32m+[m[32m### Tag Format[m
+[32m+[m
+[32m+[m[32m```bash[m
+[32m+[m[32m# Lightweight tag (not recommended)[m
+[32m+[m[32mgit tag v1.0.3[m
+[32m+[m
+[32m+[m[32m# Annotated tag (recommended - includes message)[m
+[32m+[m[32mgit tag -a v1.0.3 -m "Official release for v1.0.3"[m
+[32m+[m[32m```[m
+[32m+[m
+[32m+[m[32mOur automation uses **annotated tags** with descriptive messages.[m
+[32m+[m
+[32m+[m[32m---[m
+[32m+[m
+[32m+[m[32m## 🐛 Troubleshooting[m
+[32m+[m
+[32m+[m[32m### Error: "Git is not installed"[m
+[32m+[m
+[32m+[m[32m**Solution**:[m
+[32m+[m[32m```powershell[m
+[32m+[m[32m# Download and install Git for Windows[m
+[32m+[m[32m# https://git-scm.com/download/win[m
+[32m+[m
+[32m+[m[32m# Verify installation[m
+[32m+[m[32mgit --version[m
+[32m+[m[32m```[m
+[32m+[m
+[32m+[m[32m---[m
+[32m+[m
+[32m+[m[32m### Error: "Remote repository not found"[m
+[32m+[m
+[32m+[m[32m**Possible causes**:[m
+[32m+[m[32m1. GitHub repository doesn't exist yet[m
+[32m+[m[32m2. Wrong repository URL[m
+[32m+[m[32m3. Authentication issue[m
+[32m+[m
+[32m+[m[32m**Solution**:[m
+[32m+[m[32m```powershell[m
+[32m+[m[32m# Check current remote[m
+[32m+[m[32mgit remote -v[m
+[32m+[m
+[32m+[m[32m# Update remote URL[m
+[32m+[m[32mgit remote set-url origin https://github.com/user/correct-repo.git[m
+[32m+[m
+[32m+[m[32m# Test connection[m
+[32m+[m[32mgit ls-remote origin[m
+[32m+[m[32m```[m
+[32m+[m
+[32m+[m[32m---[m
+[32m+[m
+[32m+[m[32m### Error: "Permission denied (publickey)"[m
+[32m+[m
+[32m+[m[32m**Solution for SSH**:[m
+[32m+[m[32m```powershell[m
+[32m+[m[32m# Generate SSH key[m
+[32m+[m[32mssh-keygen -t ed25519 -C "your_email@example.com"[m
+[32m+[m
+[32m+[m[32m# Add to GitHub[m
+[32m+[m[32m# Copy: C:\Users\Bing\.ssh\id_ed25519.pub[m
+[32m+[m[32m# Paste at: https://github.com/settings/keys[m
+[32m+[m[32m```[m
+[32m+[m
+[32m+[m[32m**Or use HTTPS instead**:[m
+[32m+[m[32m```powershell[m
+[32m+[m[32m.\git_automation.ps1 -Action push -RemoteURL "https://github.com/user/repo.git"[m
+[32m+[m[32m```[m
+[32m+[m
+[32m+[m[32m---[m
+[32m+[m
+[32m+[m[32m### Warning: "No changes detected"[m
+[32m+[m
+[32m+[m[32m**Cause**: No file modifications since last commit[m
+[32m+[m
+[32m+[m[32m**Solution**:[m
+[32m+[m[32m1. Make changes to files[m
+[32m+[m[32m2. Update version string in source[m
+[32m+[m[32m3. Run automation again[m
+[32m+[m
+[32m+[m[32m---[m
+[32m+[m
+[32m+[m[32m### Merge Conflict[m
+[32m+[m
+[32m+[m[32m**If version bump merge fails**:[m
+[32m+[m[32m```powershell[m
+[32m+[m[32m# Check conflict[m
+[32m+[m[32mgit status[m
+[32m+[m
+[32m+[m[32m# Resolve conflicts in editor[m
+[32m+[m[32m# Edit conflicting files[m
+[32m+[m
+[32m+[m[32m# Mark as resolved[m
+[32m+[m[32mgit add <file>[m
+[32m+[m
+[32m+[m[32m# Complete merge[m
+[32m+[m[32mgit commit[m
+[32m+[m
+[32m+[m[32m# Push changes[m
+[32m+[m[32mgit push[m
+[32m+[m[32m```[m
+[32m+[m
+[32m+[m[32m---[m
+[32m+[m
+[32m+[m[32m## 📝 Best Practices[m
+[32m+[m
+[32m+[m[32m### ✅ DO:[m
+[32m+[m[32m- ✅ Update version in `src/config.py` **before** running automation[m
+[32m+[m[32m- ✅ Use `.\git_automation.ps1 -Action auto` regularly[m
+[32m+[m[32m- ✅ Write descriptive commit messages[m
+[32m+[m[32m- ✅ Tag every release with automation[m
+[32m+[m[32m- ✅ Keep `.gitignore` updated[m
+[32m+[m[32m- ✅ Test before releasing[m
+[32m+[m
+[32m+[m[32m### ❌ DON'T:[m
+[32m+[m[32m- ❌ Manually edit `.git` folder[m
+[32m+[m[32m- ❌ Commit database files (`*.db`)[m
+[32m+[m[32m- ❌ Commit IDE settings (`.vscode/`)[m
+[32m+[m[32m- ❌ Push broken code to `main`[m
+[32m+[m[32m- ❌ Delete tags (they're permanent references)[m
+[32m+[m[32m- ❌ Force push (`git push -f`) unless absolutely necessary[m
+[32m+[m
+[32m+[m[32m---[m
+[32m+[m
+[32m+[m[32m## 🔐 GitHub Authentication[m
+[32m+[m
+[32m+[m[32m### HTTPS (Easier for Windows)[m
+[32m+[m
+[32m+[m[32m**First time push**:[m
+[32m+[m[32m```[m
+[32m+[m[32mUsername: your_github_username[m
+[32m+[m[32mPassword: [use Personal Access Token, not password][m
+[32m+[m[32m```[m
+[32m+[m
+[32m+[m[32m**Generate Token**:[m
+[32m+[m[32m1. GitHub → Settings → Developer settings → Personal access tokens[m
+[32m+[m[32m2. Generate new token (classic)[m
+[32m+[m[32m3. Select scopes: `repo` (full control)[m
+[32m+[m[32m4. Copy token (save it - you can't see it again!)[m
+[32m+[m[32m5. Use token as password when prompted[m
+[32m+[m
+[32m+[m[32m### SSH (More Secure)[m
+[32m+[m
+[32m+[m[32m```powershell[m
+[32m+[m[32m# Generate key[m
+[32m+[m[32mssh-keygen -t ed25519 -C "your_email@example.com"[m
+[32m+[m
+[32m+[m[32m# Add to GitHub[m
+[32m+[m[32mcat ~/.ssh/id_ed25519.pub | clip  # Copies to clipboard[m
+[32m+[m
+[32m+[m[32m# Add at: https://github.com/settings/keys[m
+[32m+[m[32m```[m
+[32m+[m
+[32m+[m[32m---[m
+[32m+[m
+[32m+[m[32m## 📦 Release Checklist[m
+[32m+[m
+[32m+[m[32mBefore running `version-bump`:[m
+[32m+[m
+[32m+[m[32m- [ ] All features completed and tested[m
+[32m+[m[32m- [ ] All tests passing[m
+[32m+[m[32m- [ ] Documentation updated[m
+[32m+[m[32m- [ ] Version number updated in source files[m
+[32m+[m[32m- [ ] `CHANGELOG.md` updated (if exists)[m
+[32m+[m[32m- [ ] No uncommitted changes[m
+[32m+[m[32m- [ ] Code reviewed (if team project)[m
+[32m+[m
+[32m+[m[32mAfter running `version-bump`:[m
+[32m+[m
+[32m+[m[32m- [ ] Verify tag created: `git tag -l`[m
+[32m+[m[32m- [ ] Verify push to GitHub[m
+[32m+[m[32m- [ ] Check GitHub Releases page[m
+[32m+[m[32m- [ ] Test deployed version[m
+[32m+[m[32m- [ ] Notify team (if applicable)[m
+[32m+[m
+[32m+[m[32m---[m
+[32m+[m
+[32m+[m[32m## 🎓 Learning Git[m
+[32m+[m
+[32m+[m[32m**Essential Commands**:[m
+[32m+[m[32m```bash[m
+[32m+[m[32mgit status          # Check what changed[m
+[32m+[m[32mgit log             # View commit history[m
+[32m+[m[32mgit diff            # See file changes[m
+[32m+[m[32mgit branch          # List branches[m
+[32m+[m[32mgit checkout main   # Switch to main branch[m
+[32m+[m[32mgit pull            # Get latest changes[m
+[32m+[m[32mgit push            # Send changes to GitHub[m
+[32m+[m[32m```[m
+[32m+[m
+[32m+[m[32m**Resources**:[m
+[32m+[m[32m- Official Git docs: https://git-scm.com/doc[m
+[32m+[m[32m- GitHub guides: https://guides.github.com/[m
+[32m+[m[32m- Interactive tutorial: https://learngitbranching.js.org/[m
+[32m+[m
+[32m+[m[32m---[m
+[32m+[m
+[32m+[m[32m## 🆘 Support[m
+[32m+[m
+[32m+[m[32m**Script Issues**:[m
+[32m+[m[32m```powershell[m
+[32m+[m[32m# Run with verbose output[m
+[32m+[m[32m.\git_automation.ps1 -Action status -Verbose[m
+[32m+[m[32m```[m
+[32m+[m
+[32m+[m[32m**Git Issues**:[m
+[32m+[m[32m```powershell[m
+[32m+[m[32m# Check Git configuration[m
+[32m+[m[32mgit config --list[m
+[32m+[m
+[32m+[m[32m# Reset to last commit (careful!)[m
+[32m+[m[32mgit reset --hard HEAD[m
+[32m+[m[32m```[m
+[32m+[m
+[32m+[m[32m---[m
+[32m+[m
+[32m+[m[32m**Last Updated**: January 2025[m[41m  [m
+[32m+[m[32m**Script Version**: 1.0[m[41m  [m
+[32m+[m[32m**Automation File**: `git_automation.ps1`[m
+[1mdiff --git a/HOW_TO_LAUNCH.md b/HOW_TO_LAUNCH.md[m
+[1mnew file mode 100644[m
+[1mindex 0000000..54c1d38[m
+[1m--- /dev/null[m
+[1m+++ b/HOW_TO_LAUNCH.md[m
+[36m@@ -0,0 +1,152 @@[m
+[32m+[m[32m# How to Launch the RFID SDK Application[m
+[32m+[m
+[32m+[m[32m## Method 1: Double-Click BAT File (Recommended for Testing)[m
+[32m+[m
+[32m+[m[32m**File:** `launch_app.bat`[m
+[32m+[m
+[32m+[m[32m**Advantages:**[m
+[32m+[m[32m- Shows console window with error messages[m
+[32m+[m[32m- Useful for debugging[m
+[32m+[m[32m- Easy to see what's happening[m
+[32m+[m
+[32m+[m[32m**How to use:**[m
+[32m+[m[32m1. Double-click `launch_app.bat` in the project root[m
+[32m+[m[32m2. Application will start with console window visible[m
+[32m+[m[32m3. Console shows connection status and any errors[m
+[32m+[m
+[32m+[m[32m---[m
+[32m+[m
+[32m+[m[32m## Method 2: Silent Launch (Recommended for Production)[m
+[32m+[m
+[32m+[m[32m**File:** `launch_app_silent.vbs`[m
+[32m+[m
+[32m+[m[32m**Advantages:**[m
+[32m+[m[32m- No console window (cleaner experience)[m
+[32m+[m[32m- Runs in background[m
+[32m+[m[32m- Professional appearance[m
+[32m+[m
+[32m+[m[32m**How to use:**[m
+[32m+[m[32m1. Double-click `launch_app_silent.vbs` in the project root[m
+[32m+[m[32m2. Application starts silently without CMD window[m
+[32m+[m
+[32m+[m[32m---[m
+[32m+[m
+[32m+[m[32m## Method 3: Create Desktop Shortcut[m
+[32m+[m
+[32m+[m[32m### For BAT Launcher (with console):[m
+[32m+[m
+[32m+[m[32m1. **Right-click** on `launch_app.bat`[m
+[32m+[m[32m2. Select **"Send to" → "Desktop (create shortcut)"**[m
+[32m+[m[32m3. (Optional) Right-click the shortcut → Properties → Change Icon[m
+[32m+[m[32m4. Double-click desktop shortcut to launch[m
+[32m+[m
+[32m+[m[32m### For VBS Launcher (silent):[m
+[32m+[m
+[32m+[m[32m1. **Right-click** on `launch_app_silent.vbs`[m
+[32m+[m[32m2. Select **"Send to" → "Desktop (create shortcut)"**[m
+[32m+[m[32m3. Right-click the shortcut → Properties[m
+[32m+[m[32m4. Change icon (optional) and click OK[m
+[32m+[m[32m5. Double-click desktop shortcut to launch[m
+[32m+[m
+[32m+[m[32m---[m
+[32m+[m
+[32m+[m[32m## Method 4: Command Line (Original Method)[m
+[32m+[m
+[32m+[m[32m```cmd[m
+[32m+[m[32mcd "C:\Users\Bing\Documents\Work_Khairul\Fixmount Project\SrDemo_ENGLISH\RFID_SDK\src"[m
+[32m+[m[32mpython main.py[m
+[32m+[m[32m```[m
+[32m+[m
+[32m+[m[32m---[m
+[32m+[m
+[32m+[m[32m## Troubleshooting[m
+[32m+[m
+[32m+[m[32m### Issue: "Python is not recognized"[m
+[32m+[m
+[32m+[m[32m**Solution:**[m
+[32m+[m[32m- Add Python to PATH environment variable[m
+[32m+[m[32m- Or use full path: `C:\Python312\python.exe main.py`[m
+[32m+[m
+[32m+[m[32m### Issue: "ModuleNotFoundError"[m
+[32m+[m
+[32m+[m[32m**Solution:**[m
+[32m+[m[32m```cmd[m
+[32m+[m[32mcd "C:\Users\Bing\Documents\Work_Khairul\Fixmount Project\SrDemo_ENGLISH\RFID_SDK"[m
+[32m+[m[32mpip install -r requirements.txt[m
+[32m+[m[32m```[m
+[32m+[m
+[32m+[m[32m### Issue: Double-clicking Python file doesn't work[m
+[32m+[m
+[32m+[m[32m**Reason:**[m[41m [m
+[32m+[m[32m- By default, Windows may open `.py` files in IDLE editor, not execute them[m
+[32m+[m[32m- The application requires CMD/Terminal to show output[m
+[32m+[m
+[32m+[m[32m**Solution:**[m
+[32m+[m[32m- Use one of the launcher files (BAT or VBS) instead[m
+[32m+[m
+[32m+[m[32m### Issue: Application starts but crashes immediately[m
+[32m+[m
+[32m+[m[32m**Solution:**[m
+[32m+[m[32m1. Use `launch_app.bat` to see error message[m
+[32m+[m[32m2. Check that `config.json` exists in `src/` directory[m
+[32m+[m[32m3. Verify all dependencies installed: `pip list`[m
+[32m+[m[32m4. Check console output for specific error[m
+[32m+[m
+[32m+[m[32m---[m
+[32m+[m
+[32m+[m[32m## Production Deployment[m
+[32m+[m
+[32m+[m[32mFor end-user deployment, you can:[m
+[32m+[m
+[32m+[m[32m### Option 1: Create EXE with PyInstaller[m
+[32m+[m
+[32m+[m[32m```cmd[m
+[32m+[m[32mpip install pyinstaller[m
+[32m+[m[32mcd "C:\Users\Bing\Documents\Work_Khairul\Fixmount Project\SrDemo_ENGLISH\RFID_SDK\src"[m
+[32m+[m[32mpyinstaller --onefile --windowed --name "RFID_SDK" --icon=icon.ico main.py[m
+[32m+[m[32m```[m
+[32m+[m
+[32m+[m[32mThis creates a standalone `.exe` file that doesn't require Python installation.[m
+[32m+[m
+[32m+[m[32m### Option 2: Distribute with Launchers[m
+[32m+[m
+[32m+[m[32m1. Zip the entire `RFID_SDK` folder[m
+[32m+[m[32m2. Include `launch_app.bat` and `launch_app_silent.vbs`[m
+[32m+[m[32m3. Include this `HOW_TO_LAUNCH.md` file[m
+[32m+[m[32m4. Users extract and double-click launcher[m
+[32m+[m
+[32m+[m[32m---[m
+[32m+[m
+[32m+[m[32m## Quick Start Checklist[m
+[32m+[m
+[32m+[m[32m- [ ] Python 3.8+ installed[m
+[32m+[m[32m- [ ] Dependencies installed (`pip install -r requirements.txt`)[m
+[32m+[m[32m- [ ] `config.json` exists in `src/` folder[m
+[32m+[m[32m- [ ] MQTT broker accessible (if using MQTT)[m
+[32m+[m[32m- [ ] Double-click `launch_app.bat` to test[m
+[32m+[m[32m- [ ] If works, use `launch_app_silent.vbs` for cleaner experience[m
+[32m+[m
+[32m+[m[32m---[m
+[32m+[m
+[32m+[m[32m## Recommended Setup[m
+[32m+[m
+[32m+[m[32m**For Developers:**[m
+[32m+[m[32m- Use `launch_app.bat` (shows console for debugging)[m
+[32m+[m
+[32m+[m[32m**For End Users:**[m
+[32m+[m[32m- Use `launch_app_silent.vbs` (professional, no console)[m
+[32m+[m[32m- Create desktop shortcut for easy access[m
+[32m+[m
+[32m+[m[32m**For Distribution:**[m
+[32m+[m[32m- Create EXE with PyInstaller (no Python required on target machine)[m
+[32m+[m
+[32m+[m[32m---[m
+[32m+[m
+[32m+[m[32m## Current Working Directory[m
+[32m+[m
+[32m+[m[32mWhen using launchers, the working directory is automatically set to:[m
+[32m+[m[32m```[m
+[32m+[m[32mC:\Users\Bing\Documents\Work_Khairul\Fixmount Project\SrDemo_ENGLISH\RFID_SDK\src[m
+[32m+[m[32m```[m
+[32m+[m
+[32m+[m[32mThis ensures all relative paths work correctly.[m
+[1mdiff --git a/README_COMPLETE_GUI.md b/README_COMPLETE_GUI.md[m
+[1mnew file mode 100644[m
+[1mindex 0000000..29374d8[m
+[1m--- /dev/null[m
+[1m+++ b/README_COMPLETE_GUI.md[m
+[36m@@ -0,0 +1,450 @@[m
+[32m+[m[32m# RFID Reader SDK - Complete GUI Application[m
+[32m+[m
+[32m+[m[32m## Overview[m
+[32m+[m[32mFull-featured Windows desktop application for RFID tag monitoring with MQTT, Serial, and USB connection support.[m
+[32m+[m
+[32m+[m[32m**NEW:** ✅ **Graceful Shutdown System** - Application now exits completely with no background processes remaining in Task Manager.[m
+[32m+[m
+[32m+[m[32m## ✨ New Features[m
+[32m+[m
+[32m+[m[32m### 📋 Complete Menu Bar[m
+[32m+[m
+[32m+[m[32m#### **File Menu**[m
+[32m+[m[32m- **Save Data** (`Ctrl+S`) - Data is automatically saved to database[m
+[32m+[m[32m- **Export to Excel** - Export inventory to `.xlsx` format[m
+[32m+[m[32m- **Export to CSV** - Export inventory to `.csv` format[m
+[32m+[m[32m- **Export to PDF** - Export inventory to professional PDF report[m
+[32m+[m[32m- **Exit** (`Alt+F4`) - Close application[m
+[32m+[m
+[32m+[m[32m#### **Edit Menu**[m
+[32m+[m[32m- **Copy Data** (`Ctrl+C`) - Copy selected table rows to clipboard[m
+[32m+[m[32m- **Paste Data** (`Ctrl+V`) - Placeholder for future feature[m
+[32m+[m[32m- **Clear Table** - Clear display table (database unaffected)[m
+[32m+[m
+[32m+[m[32m#### **Setting Menu**[m
+[32m+[m[32m- **General Parameter Setting** - Configure application settings[m
+[32m+[m[32m  - Refresh rate[m
+[32m+[m[32m  - Max display rows[m
+[32m+[m[32m  - Auto-connect[m
+[32m+[m[32m  - Database path[m
+[32m+[m[32m- **UHF Reader Parameters** - Configure by channel count[m
+[32m+[m[32m  - 2 Channel[m
+[32m+[m[32m  - 4 Channel[m
+[32m+[m[32m  - 8 Channel[m
+[32m+[m[32m  - 16 Channel[m
+[32m+[m[32m  - Power level, frequency band, session settings[m
+[32m+[m[32m- **Reader Read/Write Function** - Tag memory operations[m
+[32m+[m[32m  - Read tag data (EPC, TID, User, Reserved)[m
+[32m+[m[32m  - Write tag data[m
+[32m+[m
+[32m+[m[32m#### **Help Menu**[m
+[32m+[m[32m- **Instruction** - User guide with features and shortcuts[m
+[32m+[m[32m- **Guideline** - Best practices and troubleshooting[m
+[32m+[m
+[32m+[m[32m#### **About Menu**[m
+[32m+[m[32m- Application information and version details[m
+[32m+[m
+[32m+[m[32m### 📊 Dual Inventory System[m
+[32m+[m
+[32m+[m[32mTwo separate tabs for different tag types:[m
+[32m+[m[32m1. **RFID Inventory** - Standard UHF RFID tags[m
+[32m+[m[32m2. **2.4G Inventory** - 2.4GHz active tags[m
+[32m+[m
+[32m+[m[32mEach tab displays:[m
+[32m+[m[32m- Timestamp[m
+[32m+[m[32m- EPC (Electronic Product Code)[m
+[32m+[m[32m- RSSI (dBm)[m
+[32m+[m[32m- Device ID[m
+[32m+[m[32m- Antenna ID[m
+[32m+[m[32m- Tag Type[m
+[32m+[m[32m- Count (number of reads for each tag)[m
+[32m+[m
+[32m+[m[32m### 🎛️ Left Control Panel[m
+[32m+[m
+[32m+[m[32m#### **Filter Data**[m
+[32m+[m[32m- Real-time search box to filter tags by EPC[m
+[32m+[m[32m- Works on currently active tab[m
+[32m+[m
+[32m+[m[32m#### **Connection Options**[m
+[32m+[m[32mThree connection types supported:[m
+[32m+[m[32m- **Serial COM** - Connect via COM port (placeholder)[m
+[32m+[m[32m- **USB Connection** - Direct USB connection (placeholder)[m
+[32m+[m[32m- **MQTT Connection** - ✅ Fully implemented[m
+[32m+[m[32m  - Broker host input[m
+[32m+[m[32m  - Port input[m
+[32m+[m[32m  - Connect/Disconnect button[m
+[32m+[m[32m  - Visual status indicator (●)[m
+[32m+[m[32m  - Connection status label[m
+[32m+[m
+[32m+[m[32m#### **Cumulative Display**[m
+[32m+[m[32mLive statistics updated every 2 seconds:[m
+[32m+[m[32m- **Total Counts** - Total number of tag reads[m
+[32m+[m[32m- **Unique Tags** - Number of unique EPCs detected[m
+[32m+[m[32m- **Work Time (s)** - Time since reader started (seconds)[m
+[32m+[m
+[32m+[m[32m### 🎨 User Interface[m
+[32m+[m
+[32m+[m[32m#### **Light Theme**[m
+[32m+[m[32m- Clean, professional appearance[m
+[32m+[m[32m- White backgrounds with light gray alternating rows[m
+[32m+[m[32m- Green buttons with hover effects[m
+[32m+[m[32m- Color-coded status indicators[m
+[32m+[m
+[32m+[m[32m#### **Interactive Tables**[m
+[32m+[m[32m- Sortable columns (click headers)[m
+[32m+[m[32m- Selectable rows (Ctrl/Shift for multiple)[m
+[32m+[m[32m- Alternating row colors[m
+[32m+[m[32m- Highlighted new/updated tags (green/yellow)[m
+[32m+[m[32m- Auto-scroll to latest tags[m
+[32m+[m
+[32m+[m[32m#### **Tooltips**[m
+[32m+[m[32mEvery UI element has helpful tooltips:[m
+[32m+[m[32m- Hover over buttons, inputs, and labels for descriptions[m
+[32m+[m[32m- Explains functionality without cluttering the interface[m
+[32m+[m
+[32m+[m[32m## 🚀 Getting Started[m
+[32m+[m
+[32m+[m[32m### Installation[m
+[32m+[m
+[32m+[m[32m1. **Install Dependencies**[m
+[32m+[m[32m   ```bash[m
+[32m+[m[32m   pip install -r requirements.txt[m
+[32m+[m[32m   ```[m
+[32m+[m
+[32m+[m[32m2. **Configure MQTT Broker**[m
+[32m+[m[32m   Edit `config/config.json`:[m
+[32m+[m[32m   ```json[m
+[32m+[m[32m   {[m
+[32m+[m[32m     "broker_host": "127.0.0.1",[m
+[32m+[m[32m     "broker_port": 1883,[m
+[32m+[m[32m     "topics": ["rfid/+/tags"],[m
+[32m+[m[32m     "auto_connect": true[m
+[32m+[m[32m   }[m
+[32m+[m[32m   ```[m
+[32m+[m
+[32m+[m[32m3. **Run Application**[m
+[32m+[m[32m   ```bash[m
+[32m+[m[32m   cd src[m
+[32m+[m[32m   python main.py[m
+[32m+[m[32m   ```[m
+[32m+[m
+[32m+[m[32m### First Run[m
+[32m+[m
+[32m+[m[32m1. Application auto-connects to MQTT broker on startup[m
+[32m+[m[32m2. Tags appear in real-time in the RFID Inventory tab[m
+[32m+[m[32m3. Status panel updates automatically[m
+[32m+[m[32m4. All data is saved to `data/rfid_readings.db`[m
+[32m+[m
+[32m+[m[32m## 📖 Usage Guide[m
+[32m+[m
+[32m+[m[32m### Connecting to Reader[m
+[32m+[m
+[32m+[m[32m**MQTT Mode (Default):**[m
+[32m+[m[32m1. Ensure MQTT broker is running[m
+[32m+[m[32m2. Enter broker host and port in left panel[m
+[32m+[m[32m3. Click "Connect" button[m
+[32m+[m[32m4. Status indicator turns green when connected[m
+[32m+[m[32m5. Work timer starts counting[m
+[32m+[m
+[32m+[m[32m**Serial/USB Mode:**[m
+[32m+[m[32m- These modes are placeholders for hardware integration[m
+[32m+[m[32m- Will show informational message when selected[m
+[32m+[m
+[32m+[m[32m### Filtering Tags[m
+[32m+[m
+[32m+[m[32m1. Use search box at top of left panel[m
+[32m+[m[32m2. Type EPC or partial EPC[m
+[32m+[m[32m3. Table filters in real-time[m
+[32m+[m[32m4. Clear search to show all tags[m
+[32m+[m
+[32m+[m[32m### Exporting Data[m
+[32m+[m
+[32m+[m[32m**Excel Export:**[m
+[32m+[m[32m1. File → Export to Excel[m
+[32m+[m[32m2. Choose save location[m
+[32m+[m[32m3. Formatted spreadsheet with headers and styling[m
+[32m+[m[32m4. Auto-sized columns[m
+[32m+[m
+[32m+[m[32m**CSV Export:**[m
+[32m+[m[32m1. File → Export to CSV[m
+[32m+[m[32m2. Simple comma-separated format[m
+[32m+[m[32m3. Compatible with all spreadsheet applications[m
+[32m+[m
+[32m+[m[32m**PDF Export:**[m
+[32m+[m[32m1. File → Export to PDF[m
+[32m+[m[32m2. Professional report format[m
+[32m+[m[32m3. Includes metadata and formatting[m
+[32m+[m[32m4. Limited to 500 records per PDF[m
+[32m+[m
+[32m+[m[32m### Copying Data[m
+[32m+[m
+[32m+[m[32m1. Select rows in table (click and drag, or Ctrl+Click)[m
+[32m+[m[32m2. Edit → Copy Data or `Ctrl+C`[m
+[32m+[m[32m3. Paste into Excel, Word, or any application[m
+[32m+[m
+[32m+[m[32m### Clearing Display[m
+[32m+[m
+[32m+[m[32m- Edit → Clear Table[m
+[32m+[m[32m- Removes all rows from current tab[m
+[32m+[m[32m- Database is NOT affected[m
+[32m+[m[32m- Tags will repopulate as new reads arrive[m
+[32m+[m
+[32m+[m[32m### Configuring Settings[m
+[32m+[m
+[32m+[m[32m**General Settings:**[m
+[32m+[m[32m- Setting → General Parameter Setting[m
+[32m+[m[32m- Adjust refresh rate, display limits, auto-connect[m
+[32m+[m[32m- Changes apply immediately or on restart[m
+[32m+[m
+[32m+[m[32m**UHF Reader Parameters:**[m
+[32m+[m[32m- Setting → UHF Reader Parameters → Select Channel Count[m
+[32m+[m[32m- Configure power level (0-30 dBm)[m
+[32m+[m[32m- Set frequency band (US/EU/CN)[m
+[32m+[m[32m- Enable/disable specific antennas[m
+[32m+[m
+[32m+[m[32m**Reader Read/Write:**[m
+[32m+[m[32m- Setting → Reader Read/Write Function[m
+[32m+[m[32m- Read tab: Select memory bank, address, length[m
+[32m+[m[32m- Write tab: Enter hex data to write[m
+[32m+[m[32m- Requires hardware connection (placeholder)[m
+[32m+[m
+[32m+[m[32m## ⌨️ Keyboard Shortcuts[m
+[32m+[m
+[32m+[m[32m- `Ctrl+S` - Save data[m
+[32m+[m[32m- `Ctrl+C` - Copy selected rows

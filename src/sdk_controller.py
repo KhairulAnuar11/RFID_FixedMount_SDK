@@ -41,12 +41,13 @@ class SDKController(QObject):
         # State
         self.is_reading = False
         self.is_connected = False
-        self.connection_type = None  # 'mqtt', 'serial', 'usb'
+        self.connection_type = None  # 'serial', 'usb', 'tcp' for hardware; 'mqtt' kept for backward compat
         self.reader_mode = config.reader_mode  # 'single' or 'multiple'
         
         # Hardware clients (initialized when needed)
         self.serial_client = None
         self.usb_client = None
+        self.tcp_client = None
         
         # MQTT publish settings
         self.mqtt_publish_enabled = config.get('mqtt_publish_enabled', False)
@@ -72,6 +73,39 @@ class SDKController(QObject):
                 self.logger.warning_gui("Reading already active")
             return True
         
+        # Send start inventory command to hardware readers
+        if self.connection_type == 'serial' and self.serial_client:
+            print("[SDK] Sending start inventory command to Serial reader...")
+            success = self.serial_client.start_inventory()
+            if not success:
+                print("[SDK] Failed to start inventory on Serial reader")
+                if self.logger:
+                    self.logger.error_gui("Failed to start serial inventory")
+                return False
+        
+        elif self.connection_type == 'usb' and self.usb_client:
+            print("[SDK] Sending start inventory command to USB reader...")
+            success = self.usb_client.start_inventory()
+            if not success:
+                print("[SDK] Failed to start inventory on USB reader")
+                if self.logger:
+                    self.logger.error_gui("Failed to start USB inventory")
+                return False
+        
+        elif self.connection_type == 'tcp' and self.tcp_client:
+            print("[SDK] Sending start inventory command to TCP reader...")
+            # Start inventory with antenna mask 0xFF (all 8 channels)
+            success = self.tcp_client.start_inventory(antenna_mask=0xFF)
+            if not success:
+                print("[SDK] Failed to start inventory on TCP reader")
+                if self.logger:
+                    self.logger.error_gui("Failed to start TCP inventory")
+                return False
+        
+        # For MQTT, just set the flag (data comes from external source)
+        elif self.connection_type == 'mqtt':
+            print("[SDK] Reading mode enabled for MQTT (passive listener)")
+        
         self.is_reading = True
         self.config.reading_active = True
         self.reading_status_changed.emit(True)
@@ -87,6 +121,19 @@ class SDKController(QObject):
             if self.logger:
                 self.logger.warning_gui("Reading already stopped")
             return True
+        
+        # Send stop inventory command to hardware readers
+        if self.connection_type == 'serial' and self.serial_client:
+            print("[SDK] Sending stop inventory command to Serial reader...")
+            self.serial_client.stop_inventory()
+        
+        elif self.connection_type == 'usb' and self.usb_client:
+            print("[SDK] Sending stop inventory command to USB reader...")
+            self.usb_client.stop_inventory()
+        
+        elif self.connection_type == 'tcp' and self.tcp_client:
+            print("[SDK] Sending stop inventory command to TCP reader...")
+            self.tcp_client.stop_inventory()
         
         self.is_reading = False
         self.config.reading_active = False
@@ -185,6 +232,10 @@ class SDKController(QObject):
             if self.usb_client:
                 self.usb_client.disconnect()
                 self.usb_client = None
+        elif self.connection_type == 'tcp':
+            if self.tcp_client:
+                self.tcp_client.disconnect()
+                self.tcp_client = None
         
         self.is_connected = False
         old_type = self.connection_type
@@ -372,13 +423,80 @@ class SDKController(QObject):
             self.error_occurred.emit("USB Error", str(e))
             return False
     
+    def connect_tcp(self, ip_address: str, port: int, timeout: int = 5, protocol: str = 'seuic') -> bool:
+        """
+        Connect to RFID reader via TCP/IP (Middleware mode)
+        
+        Args:
+            ip_address: IP address of the RFID reader
+            port: TCP port number
+            timeout: Connection timeout in seconds
+            protocol: Protocol type ('seuic' or 'r2000' for binary Impinj frames)
+        
+        Returns:
+            True if connection successful
+        """
+        try:
+            from tcp_client import TCPClient
+            
+            # Initialize TCP client with specified protocol
+            self.tcp_client = TCPClient(protocol_type=protocol)
+            self.tcp_client.set_tag_callback(self._on_tag_from_hardware)
+            
+            # Set error callback
+            self.tcp_client.set_error_callback(
+                lambda error_msg: self.error_occurred.emit("TCP Error", error_msg)
+            )
+            
+            # Set connection lost callback
+            self.tcp_client.set_connection_lost_callback(
+                lambda: self._on_tcp_connection_lost()
+            )
+            
+            # Attempt connection
+            success = self.tcp_client.connect(ip_address, port, timeout)
+            
+            if success:
+                self.is_connected = True
+                self.connection_type = 'tcp'
+                self.connection_status_changed.emit(True, f'tcp ({protocol})')
+                print(f"[SDK] Connected to TCP/IP: {ip_address}:{port} using {protocol.upper()} protocol")
+                if self.logger:
+                    self.logger.log_tcp(f"Connected to {ip_address}:{port} ({protocol})", LogLevel.SUCCESS)
+            else:
+                if self.logger:
+                    self.logger.log_tcp(f"Failed to connect to {ip_address}:{port}", LogLevel.ERROR)
+            
+            return success
+            
+        except Exception as e:
+            print(f"[SDK] TCP connection error: {str(e)}")
+            if self.logger:
+                self.logger.log_tcp(f"Connection error: {str(e)}", LogLevel.ERROR)
+            self.error_occurred.emit("TCP Error", str(e))
+            return False
+    
+    def _on_tcp_connection_lost(self):
+        """Handle TCP connection loss"""
+        print("[SDK] TCP connection lost")
+        self.is_connected = False
+        self.connection_type = None
+        self.connection_status_changed.emit(False, 'tcp')
+        if self.logger:
+            self.logger.log_tcp("Connection lost", LogLevel.WARNING)
+        if self.is_reading:
+            self.stop_reading()
+    
     def _on_hardware_status(self, connected: bool, message: str, hw_type: str):
         """Handle hardware connection status changes"""
         if self.logger:
-            if connected:
-                self.logger.success_gui(message)
-            else:
-                self.logger.info_gui(message)
+            level = LogLevel.SUCCESS if connected else LogLevel.INFO
+            if hw_type == 'serial':
+                self.logger.log_serial(message, level)
+            elif hw_type == 'usb':
+                self.logger.log_usb(message, level)
+            elif hw_type == 'tcp':
+                self.logger.log_tcp(message, level)
     
     def toggle_mqtt_publish(self, enabled: bool):
         """
@@ -476,6 +594,77 @@ class SDKController(QObject):
                 self.logger.error_gui(f"Command error: {str(e)}")
             self.error_occurred.emit("Command Error", str(e))
     
+    def connect_reader(self, mode: str, config: dict) -> bool:
+        """
+        Unified connection method for all hardware types (v1.0.3)
+        
+        Args:
+            mode: Connection mode ('serial', 'usb', 'tcp')
+            config: Configuration dictionary with connection parameters
+        
+        Returns:
+            True if connection successful
+        """
+        if mode == 'serial':
+            port = config.get('port', 'COM3')
+            baudrate = config.get('baudrate', 115200)
+            return self.connect_serial(port, baudrate)
+        
+        elif mode == 'usb':
+            vendor_id = config.get('vendor_id')
+            product_id = config.get('product_id')
+            return self.connect_usb(vendor_id, product_id)
+        
+        elif mode == 'tcp':
+            ip_address = config.get('ip_address', '192.168.0.100')
+            port = config.get('port', 5084)
+            timeout = config.get('timeout', 5)
+            return self.connect_tcp(ip_address, port, timeout)
+        
+        else:
+            error_msg = f"Invalid connection mode: {mode}"
+            print(f"[SDK] {error_msg}")
+            if self.logger:
+                self.logger.error_gui(error_msg)
+            self.error_occurred.emit("Connection Error", error_msg)
+            return False
+    
+    def enable_mqtt_publish(self, enabled: bool, broker_config: dict = None):
+        """
+        Enable/disable MQTT network publishing (v1.0.3)
+        Network layer - publishes hardware data to dashboard/cloud
+        
+        Args:
+            enabled: True to enable MQTT publishing
+            broker_config: Optional MQTT broker configuration
+                          {'host': '127.0.0.1', 'port': 1883, 'username': '', 'password': ''}
+        """
+        if enabled and broker_config:
+            # Update MQTT client settings
+            self.mqtt_client.broker_host = broker_config.get('host', '127.0.0.1')
+            self.mqtt_client.broker_port = broker_config.get('port', 1883)
+            if broker_config.get('username'):
+                self.mqtt_client.username = broker_config['username']
+                self.mqtt_client.password = broker_config.get('password', '')
+            
+            # Connect to broker if not connected
+            if not self.mqtt_client.is_connected:
+                print("[SDK] Connecting to MQTT broker for publishing...")
+                self.mqtt_client.setup()
+                success = self.mqtt_client.connect()
+                if success and self.logger:
+                    self.logger.log_mqtt(f"Connected to broker: {broker_config.get('host')}:{broker_config.get('port')}", LogLevel.SUCCESS)
+                elif not success and self.logger:
+                    self.logger.log_mqtt("Failed to connect to broker", LogLevel.ERROR)
+                    return
+        
+        # Toggle publishing flag
+        self.toggle_mqtt_publish(enabled)
+        
+        if self.logger:
+            status = "enabled" if enabled else "disabled"
+            self.logger.log_mqtt(f"Publishing {status}", LogLevel.INFO)
+    
     def get_status(self) -> dict:
         """
         Get current controller status
@@ -487,5 +676,6 @@ class SDKController(QObject):
             'is_reading': self.is_reading,
             'is_connected': self.is_connected,
             'connection_type': self.connection_type,
-            'reader_mode': self.reader_mode
+            'reader_mode': self.reader_mode,
+            'mqtt_publish_enabled': self.mqtt_publish_enabled
         }

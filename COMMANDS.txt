@@ -1,0 +1,167 @@
+#!/usr/bin/env python3
+"""
+QUICK START COMMANDS - Copy & Paste Ready
+
+Use these commands to test the R2000 protocol integration
+"""
+
+# =============================================================================
+# COMMAND 1: Run Test Suite (verify decoder works)
+# =============================================================================
+# Command:
+python examples/test_r2000_decoder.py
+
+# Expected output:
+# test_crc_calculation ... ok
+# test_frame_header_validation ... ok
+# test_single_tag_parsing ... ok
+# test_multiple_tags_in_buffer ... ok
+# test_partial_frame_handling ... ok
+# test_invalid_frame_recovery ... ok
+# test_command_response_frame ... ok
+# test_statistics ... ok
+# OK ✅
+
+# =============================================================================
+# COMMAND 2: Run Demo Application
+# =============================================================================
+# Command:
+python quick_start_r2000.py
+
+# Steps:
+# 1. UI window opens
+# 2. Enter IP: 192.168.1.100
+# 3. Enter Port: 8088
+# 4. Click "Connect (R2000)"
+# 5. Click "Start Reading"
+# 6. Place RFID tag near antenna
+# 7. Tag appears in table ✅
+
+# =============================================================================
+# COMMAND 3: Quick Import Test (verify no syntax errors)
+# =============================================================================
+# Command (in Python REPL):
+python -c "from src.tcp_client import TCPClient; from src.sdk_controller import SDKController; print('✅ Imports OK')"
+
+# Expected output:
+# ✅ Imports OK
+
+# =============================================================================
+# COMMAND 4: Check if R2000 decoder file exists
+# =============================================================================
+# Command:
+dir src\protocols\r2000_protocol.py
+
+# Expected output:
+# r2000_protocol.py  (file should exist)
+
+# =============================================================================
+# CODE CHANGE: Update Your Main Window (1 minute)
+# =============================================================================
+# File: src/ui/main_window.py
+# Find: self.sdk_controller.connect_tcp(ip_address, port)
+# Change to:
+self.sdk_controller.connect_tcp(ip_address, port, protocol='r2000')
+
+# That's it! Everything else works automatically.
+
+# =============================================================================
+# PYTHON CODE: Connect Programmatically
+# =============================================================================
+from src.sdk_controller import SDKController
+from src.database import DatabaseHandler
+from src.config import ConfigManager
+from src.mqtt_client import MQTTClient
+
+# Initialize
+config = ConfigManager()
+database = DatabaseHandler(config)
+mqtt = MQTTClient()
+controller = SDKController(config, mqtt, database)
+
+# Connect with R2000 protocol
+controller.connect_tcp('192.168.1.100', 8088, protocol='r2000')
+
+# Start reading
+controller.start_reading()
+
+# Handle tags
+@controller.tag_received.connect
+def on_tag(tag_data):
+    print(f"Tag: {tag_data.epc}, RSSI: {tag_data.rssi}")
+
+# =============================================================================
+# PYTHON CODE: Enable Debug Mode
+# =============================================================================
+# In your code, modify tcp_client initialization:
+from src.tcp_client import TCPClient
+from src.protocols.r2000_protocol import R2000Decoder
+
+# Create with debug enabled
+client = TCPClient(protocol_type='r2000')
+client.protocol = R2000Decoder(debug=True)
+
+# Now you'll see detailed frame parsing info:
+# [R2000] Frame header detected: 0xBB
+# [R2000] Frame length: 28 bytes
+# [R2000] Frame command: 0x01 (inventory)
+# [R2000] CRC validation: ✅ PASS
+# [R2000] ✅ Tag parsed: EPC=...
+
+# =============================================================================
+# PYTHON CODE: Get Statistics
+# =============================================================================
+stats = controller.get_statistics()
+print(f"Connected: {stats['is_connected']}")
+print(f"Reading: {stats['is_reading']}")
+print(f"Tags read: {stats['total_tags_read']}")
+print(f"Tag rate: {stats.get('tag_rate', 0):.1f} tags/sec")
+
+# =============================================================================
+# DATABASE QUERY: Verify Tags Inserted
+# =============================================================================
+# Command (PowerShell):
+sqlite3 data/rfid_readings.db "SELECT epc, rssi, antenna_id, COUNT(*) as count FROM tag_readings GROUP BY epc ORDER BY timestamp DESC LIMIT 10"
+
+# Expected output:
+# E2801170AAAA...|−57|1|5
+# E2801170BBBB...|−52|1|3
+# ...
+
+# =============================================================================
+# TROUBLESHOOTING: Check Connection
+# =============================================================================
+# Command (PowerShell):
+Test-NetConnection -ComputerName 192.168.1.100 -Port 8088
+
+# Expected:
+# TcpTestSucceeded : True
+
+# =============================================================================
+# TROUBLESHOOTING: Check Imports
+# =============================================================================
+# Command:
+python -c "from src.protocols.r2000_protocol import R2000Decoder; print('✅ R2000Decoder imported OK')"
+
+# Expected:
+# ✅ R2000Decoder imported OK
+
+# =============================================================================
+# SUMMARY OF COMMANDS
+# =============================================================================
+
+# TEST PROTOCOL (do this first):
+# > python examples/test_r2000_decoder.py
+# Expected: 8/8 tests pass ✅
+
+# TEST UI (do this second):
+# > python quick_start_r2000.py
+# Expected: UI opens, can connect, tags appear when scanned ✅
+
+# INTEGRATE (do this third):
+# Edit: src/ui/main_window.py
+# Change: connect_tcp(ip, port) → connect_tcp(ip, port, protocol='r2000')
+# Run: Your app, connect, scan tag ✅
+
+# IF STUCK:
+# See: QUICK_START_R2000_INTEGRATION.md (troubleshooting section)

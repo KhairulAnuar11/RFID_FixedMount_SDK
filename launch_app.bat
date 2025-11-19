@@ -3,7 +3,7 @@ REM RFID SDK Application Launcher
 REM Double-click this file to start the application
 
 echo ============================================
-echo RFID Reader SDK - Version 1.0.2
+echo RFID Reader SDK - Version 1.0.3
 echo Copyright (C) 2025 Fixmount Project
 echo ============================================
 echo.

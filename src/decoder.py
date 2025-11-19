@@ -161,3 +161,31 @@ class TagDecoder:
             return True
         except ValueError:
             return False
+
+
+def decode_tag_data(payload) -> Optional[TagData]:
+    """
+    Backwards-compatible wrapper to decode tag data.
+
+    Accepts either a JSON string (as published over MQTT), a Python
+    dictionary (already-parsed JSON), or bytes. Returns a `TagData`
+    instance on success or `None` on failure.
+    """
+    try:
+        # If payload is already a dict, parse it directly
+        if isinstance(payload, dict):
+            return TagDecoder._parse_data(payload)
+
+        # If payload is bytes, decode to string first
+        if isinstance(payload, (bytes, bytearray)):
+            payload = payload.decode('utf-8', errors='ignore')
+
+        # If payload is a string, treat it as JSON
+        if isinstance(payload, str):
+            return TagDecoder.decode_json(payload)
+
+        # Fallback: try to convert to string and parse
+        return TagDecoder.decode_json(str(payload))
+    except Exception as e:
+        print(f"decode_tag_data error: {e}")
+        return None

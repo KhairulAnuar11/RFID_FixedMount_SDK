@@ -45,7 +45,7 @@ class Config:
     def _load_defaults(self) -> None:
         """Load default configuration values"""
         self.config_data = {
-            'version': '1.0.2',
+            'version': '1.0.3',
             'broker_host': '127.0.0.1',
             'broker_port': 1883,
             'topics': ['rfid/tags'],
@@ -56,10 +56,15 @@ class Config:
             'database_path': 'data/rfid_readings.db',
             'reader_mode': 'single',  # 'single' or 'multiple'
             'reading_active': False,
+            'mqtt_publish_enabled': False,  # Network layer - disabled by default
+            'mqtt_publish_topic': 'rfid/data/tags',
+            'hardware_source': 'serial',  # 'serial', 'usb', 'tcp'
+            'tcp_ip_address': '192.168.1.100',  # SEUIC UF3-S default
+            'tcp_port': 8088,  # SEUIC UF3-S default port
             'ui_settings': {
                 'refresh_rate_ms': 100,
                 'max_display_rows': 1000,
-                'window_title': 'RFID Reader SDK v1.0.2'
+                'window_title': 'RFID Reader SDK v1.0.3'
             }
         }
     
@@ -135,11 +140,11 @@ class Config:
     
     @property
     def window_title(self) -> str:
-        return self.config_data.get('ui_settings', {}).get('window_title', 'RFID Reader SDK v1.0.2')
+        return self.config_data.get('ui_settings', {}).get('window_title', 'RFID Reader SDK v1.0.3')
     
     @property
     def version(self) -> str:
-        return self.config_data.get('version', '1.0.2')
+        return self.config_data.get('version', '1.0.3')
     
     @property
     def reader_mode(self) -> str:

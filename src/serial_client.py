@@ -8,7 +8,14 @@ import threading
 import time
 from typing import Optional, Callable, List
 from PyQt6.QtCore import QObject, pyqtSignal
-from decoder import decode_tag_data, TagData
+
+# Flexible imports to handle both relative and absolute paths
+try:
+    from decoder import decode_tag_data, TagData
+    from protocols.seuic_protocol import SEUICProtocol, SEUICCommandBuilder
+except ModuleNotFoundError:
+    from src.decoder import decode_tag_data, TagData
+    from src.protocols.seuic_protocol import SEUICProtocol, SEUICCommandBuilder
 
 
 class SerialClient(QObject):
@@ -19,6 +26,25 @@ class SerialClient(QObject):
     connection_status_changed = pyqtSignal(bool, str)  # connected, message
     error_occurred = pyqtSignal(str, str)  # error_type, error_message
     ports_detected = pyqtSignal(list)  # List of available COM ports
+    
+    # Standard baud rates
+    BAUD_RATES = [9600, 19200, 38400, 57600, 115200, 230400, 460800, 921600]
+    
+    # Parity options
+    PARITY_OPTIONS = {
+        'None': 'N',
+        'Even': 'E',
+        'Odd': 'O',
+        'Mark': 'M',
+        'Space': 'S'
+    }
+    
+    # Stop bits options
+    STOPBITS_OPTIONS = {
+        '1': 1,
+        '1.5': 1.5,
+        '2': 2
+    }
     
     def __init__(self):
         """Initialize Serial client"""
@@ -39,7 +65,19 @@ class SerialClient(QObject):
         self.parity = 'N'
         self.stopbits = 1
         
-        print("[Serial] Serial client initialized")
+        # Reconnection settings
+        self.auto_reconnect = True
+        self.reconnect_interval = 3.0  # seconds
+        self.max_reconnect_attempts = 5
+        self._reconnect_thread: Optional[threading.Thread] = None
+        self._reconnect_attempts = 0
+        self._last_connection_params = {}
+        
+        # SEUIC protocol handler
+        self.protocol = SEUICProtocol(data_format=SEUICProtocol.FORMAT_BINARY)
+        self.use_seuic_protocol = True  # Set to True for SEUIC UF3-S reader
+        
+        print("[Serial] Serial client initialized with SEUIC protocol")
     
     def set_tag_callback(self, callback: Callable):
         """
@@ -59,7 +97,7 @@ class SerialClient(QObject):
             List of available port names
         """
         try:
-            import serial.tools.list_ports
+            import serial.tools.list_ports  # type: ignore
             
             ports = serial.tools.list_ports.comports()
             available_ports = [port.device for port in ports]
@@ -74,13 +112,47 @@ class SerialClient(QObject):
             print(f"[Serial] Error listing ports: {e}")
             return []
     
-    def connect(self, port: str, baud_rate: int = 115200) -> bool:
+    def configure_port(self, baud_rate: int = None, parity: str = None, 
+                      stopbits: float = None, bytesize: int = None,
+                      timeout: float = None, auto_reconnect: bool = None):
+        """
+        Configure serial port settings
+        
+        Args:
+            baud_rate: Baud rate (e.g., 9600, 115200)
+            parity: Parity ('N', 'E', 'O', 'M', 'S')
+            stopbits: Stop bits (1, 1.5, 2)
+            bytesize: Data bits (5, 6, 7, 8)
+            timeout: Read timeout in seconds
+            auto_reconnect: Enable automatic reconnection
+        """
+        if baud_rate is not None:
+            self.baud_rate = baud_rate
+        if parity is not None:
+            self.parity = parity
+        if stopbits is not None:
+            self.stopbits = stopbits
+        if bytesize is not None:
+            self.bytesize = bytesize
+        if timeout is not None:
+            self.timeout = timeout
+        if auto_reconnect is not None:
+            self.auto_reconnect = auto_reconnect
+        
+        print(f"[Serial] Port configured: {self.baud_rate} baud, Parity={self.parity}, "
+              f"StopBits={self.stopbits}, DataBits={self.bytesize}")
+    
+    def connect(self, port: str, baud_rate: int = 115200, parity: str = 'N', 
+                stopbits: float = 1, bytesize: int = 8) -> bool:
         """
         Connect to Serial COM port
         
         Args:
             port: COM port name (e.g., 'COM3', '/dev/ttyUSB0')
             baud_rate: Baud rate for serial communication
+            parity: Parity ('N'=None, 'E'=Even, 'O'=Odd, 'M'=Mark, 'S'=Space)
+            stopbits: Stop bits (1, 1.5, 2)
+            bytesize: Data bits (5, 6, 7, 8)
         
         Returns:
             True if connection successful, False otherwise
@@ -100,8 +172,20 @@ class SerialClient(QObject):
                 self.connection_status_changed.emit(False, error_msg)
                 return False
             
+            # Store connection parameters for reconnection
+            self._last_connection_params = {
+                'port': port,
+                'baud_rate': baud_rate,
+                'parity': parity,
+                'stopbits': stopbits,
+                'bytesize': bytesize
+            }
+            
             self.port_name = port
             self.baud_rate = baud_rate
+            self.parity = parity
+            self.stopbits = stopbits
+            self.bytesize = bytesize
             
             # Open serial port
             try:
@@ -138,7 +222,8 @@ class SerialClient(QObject):
                 return False
             
             self._is_connected = True
-            success_msg = f"🟢 Connected (Serial: {port} @ {baud_rate} baud)"
+            self._reconnect_attempts = 0  # Reset reconnect counter on successful connection
+            success_msg = f"🟢 Connected (Serial: {port} @ {baud_rate} baud, {parity}-{stopbits})"
             print(f"[Serial] {success_msg}")
             self.connection_status_changed.emit(True, success_msg)
             
@@ -161,12 +246,24 @@ class SerialClient(QObject):
             self.connection_status_changed.emit(False, error_msg)
             return False
     
-    def disconnect(self):
-        """Disconnect from Serial COM port"""
+    def disconnect(self, disable_auto_reconnect: bool = True):
+        """
+        Disconnect from Serial COM port
+        
+        Args:
+            disable_auto_reconnect: If True, disable auto-reconnect after disconnect
+        """
         if not self._is_connected:
             return
         
         print("[Serial] Disconnecting...")
+        
+        # Disable auto-reconnect if requested
+        if disable_auto_reconnect:
+            self.auto_reconnect = False
+        
+        # Stop reconnection thread
+        self._stop_reconnect_thread()
         
         # Stop reading thread
         self._stop_reading_thread()
@@ -231,7 +328,10 @@ class SerialClient(QObject):
                             
                             if line:
                                 # Parse serial data
-                                tag_data = self._parse_serial_data(line)
+                                if self.use_seuic_protocol:
+                                    tag_data = self.protocol.parse_tag_data(line)
+                                else:
+                                    tag_data = self._parse_serial_data(line)
                                 
                                 if tag_data:
                                     # Emit signal
@@ -249,6 +349,7 @@ class SerialClient(QObject):
                                 error_msg = "⚠️ Serial connection lost"
                                 print(f"[Serial] {error_msg}")
                                 self.error_occurred.emit("Serial Error", error_msg)
+                                self._handle_connection_loss()
                                 break
                 else:
                     # Small sleep to prevent CPU spinning
@@ -256,6 +357,10 @@ class SerialClient(QObject):
                 
             except Exception as e:
                 print(f"[Serial] Loop error: {e}")
+                # Check if this is a fatal connection error
+                if "device" in str(e).lower() or "disconnected" in str(e).lower():
+                    self._handle_connection_loss()
+                    break
                 time.sleep(0.1)
         
         print("[Serial] Read loop ended")
@@ -342,6 +447,139 @@ class SerialClient(QObject):
             print(f"[Serial] Write error: {e}")
             self.error_occurred.emit("Serial Error", f"Failed to send command: {str(e)}")
             return False
+    
+    def write_binary_command(self, command_bytes: bytes) -> bool:
+        """
+        Write binary command to serial port (for SEUIC protocol)
+        
+        Args:
+            command_bytes: Binary command bytes
+        
+        Returns:
+            True if successful
+        """
+        if not self._is_connected or not self._serial_port:
+            print("[Serial] Cannot write: Not connected")
+            return False
+        
+        try:
+            self._serial_port.write(command_bytes)
+            self._serial_port.flush()
+            print(f"[Serial] Binary command sent: {command_bytes.hex()}")
+            return True
+        except Exception as e:
+            print(f"[Serial] Write error: {e}")
+            self.error_occurred.emit("Serial Error", f"Failed to send command: {str(e)}")
+            return False
+    
+    def start_inventory(self, antenna_mask: int = 0xFF) -> bool:
+        """
+        Start RFID tag inventory (SEUIC specific)
+        
+        Args:
+            antenna_mask: Bitmask for antennas (0xFF = all 8 channels)
+        
+        Returns:
+            True if successful
+        """
+        if self.use_seuic_protocol:
+            cmd = self.protocol.build_start_inventory_command(antenna_mask)
+            return self.write_binary_command(cmd)
+        return False
+    
+    def stop_inventory(self) -> bool:
+        """
+        Stop RFID tag inventory (SEUIC specific)
+        
+        Returns:
+            True if successful
+        """
+        if self.use_seuic_protocol:
+            cmd = self.protocol.build_stop_inventory_command()
+            return self.write_binary_command(cmd)
+        return False
+    
+    def set_rf_power(self, power_dbm: int = 30) -> bool:
+        """
+        Set RF power (SEUIC specific)
+        
+        Args:
+            power_dbm: RF power in dBm (0-33)
+        
+        Returns:
+            True if successful
+        """
+        if self.use_seuic_protocol:
+            cmd = self.protocol.build_set_power_command(power_dbm)
+            return self.write_binary_command(cmd)
+        return False
+    
+    def _handle_connection_loss(self):
+        """Handle unexpected connection loss"""
+        print("[Serial] Connection lost, attempting reconnection...")
+        self._is_connected = False
+        
+        if self.auto_reconnect and self._last_connection_params:
+            self._start_reconnect_thread()
+        else:
+            disconnect_msg = "🔴 Connection lost (Serial)"
+            self.connection_status_changed.emit(False, disconnect_msg)
+    
+    def _start_reconnect_thread(self):
+        """Start background thread for reconnection attempts"""
+        if self._reconnect_thread and self._reconnect_thread.is_alive():
+            return
+        
+        self._reconnect_thread = threading.Thread(target=self._reconnect_loop, daemon=True)
+        self._reconnect_thread.start()
+        print("[Serial] Reconnect thread started")
+    
+    def _stop_reconnect_thread(self):
+        """Stop reconnection thread"""
+        self._reconnect_attempts = self.max_reconnect_attempts  # Force stop
+        if self._reconnect_thread and self._reconnect_thread.is_alive():
+            self._reconnect_thread.join(timeout=1.0)
+    
+    def _reconnect_loop(self):
+        """Background thread loop for reconnection attempts"""
+        self._reconnect_attempts = 0
+        
+        while self._reconnect_attempts < self.max_reconnect_attempts:
+            if self._is_connected:  # Successfully reconnected
+                break
+            
+            self._reconnect_attempts += 1
+            print(f"[Serial] Reconnection attempt {self._reconnect_attempts}/{self.max_reconnect_attempts}...")
+            
+            # Attempt to reconnect
+            try:
+                # Close existing port if still open
+                if self._serial_port:
+                    try:
+                        self._serial_port.close()
+                    except:
+                        pass
+                    self._serial_port = None
+                
+                # Attempt reconnection with saved parameters
+                if self.connect(**self._last_connection_params):
+                    print(f"[Serial] ✅ Reconnected successfully")
+                    reconnect_msg = f"🟢 Reconnected (Serial: {self.port_name})"
+                    self.connection_status_changed.emit(True, reconnect_msg)
+                    return
+                
+            except Exception as e:
+                print(f"[Serial] Reconnection failed: {e}")
+            
+            # Wait before next attempt
+            if self._reconnect_attempts < self.max_reconnect_attempts:
+                time.sleep(self.reconnect_interval)
+        
+        # All reconnection attempts failed
+        print(f"[Serial] ❌ Failed to reconnect after {self.max_reconnect_attempts} attempts")
+        error_msg = f"⚠️ Serial reconnection failed after {self.max_reconnect_attempts} attempts"
+        self.error_occurred.emit("Serial Error", error_msg)
+        self.connection_status_changed.emit(False, error_msg)
     
     @property
     def is_connected(self) -> bool:

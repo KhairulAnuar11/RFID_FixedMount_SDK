@@ -6,7 +6,7 @@ Placeholder dialogs for various settings options
 from PyQt6.QtWidgets import (QDialog, QVBoxLayout, QHBoxLayout, QPushButton, 
                               QLabel, QLineEdit, QComboBox, QSpinBox, QGroupBox,
                               QFormLayout, QCheckBox, QMessageBox, QTabWidget, QWidget,
-                              QRadioButton)
+                              QRadioButton, QApplication)
 from PyQt6.QtCore import Qt
 
 
@@ -105,7 +105,15 @@ class UHFReaderParametersDialog(QDialog):
         config_layout.addRow("Power Level:", self.power_level)
         
         self.frequency = QComboBox()
-        self.frequency.addItems(["902-928 MHz (US)", "865-868 MHz (EU)", "920-925 MHz (CN)"])
+        self.frequency.addItems([
+            "902-928 MHz (US/FCC)",
+            "865-868 MHz (EU/ETSI)", 
+            "920-925 MHz (CN/China)",
+            "919-923 MHz (MY/Malaysia)",  # Added Malaysia
+            "917-923.5 MHz (KR/Korea)",   # Added Korea (also works for Malaysia)
+            "916.7-920.9 MHz (JP/Japan)"
+        ])
+        self.frequency.setCurrentIndex(3)  # Default to Malaysia
         config_layout.addRow("Frequency Band:", self.frequency)
         
         self.session = QComboBox()
@@ -460,3 +468,230 @@ class ReaderConfigDialog(QDialog):
                 "Settings",
                 f"Reader mode is already set to <b>{new_mode}</b>."
             )
+
+
+class NetworkSettingsDialog(QDialog):
+    """Dialog for Network Settings - MQTT Publishing Configuration (v1.0.3)"""
+    
+    def __init__(self, parent, sdk_controller, config):
+        super().__init__(parent)
+        self.sdk_controller = sdk_controller
+        self.config = config
+        self.setWindowTitle("Network Settings - MQTT Publishing")
+        self.setMinimumSize(550, 450)
+        self.setup_ui()
+    
+    def setup_ui(self):
+        """Setup dialog UI"""
+        layout = QVBoxLayout(self)
+        
+        # Description
+        desc_label = QLabel(
+            "<h3>📡 Network Layer Configuration</h3>"
+            "<p><b>MQTT Publishing</b> allows the SDK to publish tag data to an MQTT broker "
+            "for cloud/dashboard integration.</p>"
+            "<p style='color: #666;'><i>Note: This is independent from hardware connections. "
+            "Enable this to forward tag data to external systems.</i></p>"
+        )
+        desc_label.setTextFormat(Qt.TextFormat.RichText)
+        desc_label.setWordWrap(True)
+        layout.addWidget(desc_label)
+        
+        # Enable/Disable MQTT Publishing
+        self.enable_mqtt = QCheckBox("✅ Enable MQTT Publishing")
+        self.enable_mqtt.setChecked(self.sdk_controller.mqtt_publish_enabled)
+        self.enable_mqtt.setStyleSheet("font-weight: bold; font-size: 12px; margin: 10px 0;")
+        self.enable_mqtt.toggled.connect(self._on_mqtt_toggle)
+        layout.addWidget(self.enable_mqtt)
+        
+        # MQTT Broker Settings
+        broker_group = QGroupBox("MQTT Broker Configuration")
+        broker_layout = QFormLayout()
+        
+        self.broker_host = QLineEdit()
+        self.broker_host.setText(self.config.get('broker_host', '127.0.0.1'))
+        self.broker_host.setPlaceholderText("127.0.0.1 or mqtt.example.com")
+        broker_layout.addRow("Broker Host:", self.broker_host)
+        
+        self.broker_port = QSpinBox()
+        self.broker_port.setRange(1, 65535)
+        self.broker_port.setValue(self.config.get('broker_port', 1883))
+        broker_layout.addRow("Broker Port:", self.broker_port)
+        
+        self.publish_topic = QLineEdit()
+        self.publish_topic.setText(self.config.get('mqtt_publish_topic', 'rfid/data/tags'))
+        self.publish_topic.setPlaceholderText("rfid/data/tags")
+        broker_layout.addRow("Publish Topic:", self.publish_topic)
+        
+        broker_group.setLayout(broker_layout)
+        layout.addWidget(broker_group)
+        
+        # Authentication Settings
+        auth_group = QGroupBox("Authentication (Optional)")
+        auth_layout = QFormLayout()
+        
+        self.username = QLineEdit()
+        self.username.setText(self.config.get('username', ''))
+        self.username.setPlaceholderText("Leave blank if not required")
+        auth_layout.addRow("Username:", self.username)
+        
+        self.password = QLineEdit()
+        self.password.setText(self.config.get('password', ''))
+        self.password.setEchoMode(QLineEdit.EchoMode.Password)
+        self.password.setPlaceholderText("Leave blank if not required")
+        auth_layout.addRow("Password:", self.password)
+        
+        auth_group.setLayout(auth_layout)
+        layout.addWidget(auth_group)
+        
+        # Connection Test
+        test_layout = QHBoxLayout()
+        self.btn_test = QPushButton("🔍 Test Connection")
+        self.btn_test.clicked.connect(self._test_connection)
+        self.connection_status = QLabel("⚫ Not Connected")
+        self.connection_status.setStyleSheet("padding: 5px; background: #f0f0f0; border-radius: 3px;")
+        test_layout.addWidget(self.btn_test)
+        test_layout.addWidget(self.connection_status)
+        test_layout.addStretch()
+        layout.addLayout(test_layout)
+        
+        layout.addStretch()
+        
+        # Buttons
+        button_layout = QHBoxLayout()
+        btn_apply = QPushButton("Apply")
+        btn_apply.clicked.connect(self._apply_settings)
+        btn_cancel = QPushButton("Cancel")
+        btn_cancel.clicked.connect(self.reject)
+        btn_save = QPushButton("Save & Close")
+        btn_save.clicked.connect(self._save_and_close)
+        
+        button_layout.addStretch()
+        button_layout.addWidget(btn_apply)
+        button_layout.addWidget(btn_cancel)
+        button_layout.addWidget(btn_save)
+        
+        layout.addLayout(button_layout)
+        
+        # Set initial state
+        self._update_fields_state()
+    
+    def _on_mqtt_toggle(self, checked):
+        """Handle MQTT enable/disable toggle"""
+        self._update_fields_state()
+    
+    def _update_fields_state(self):
+        """Enable/disable fields based on MQTT enabled state"""
+        enabled = self.enable_mqtt.isChecked()
+        self.broker_host.setEnabled(enabled)
+        self.broker_port.setEnabled(enabled)
+        self.publish_topic.setEnabled(enabled)
+        self.username.setEnabled(enabled)
+        self.password.setEnabled(enabled)
+        self.btn_test.setEnabled(enabled)
+    
+    def _test_connection(self):
+        """Test MQTT broker connection"""
+        broker_host = self.broker_host.text().strip()
+        broker_port = self.broker_port.value()
+        
+        if not broker_host:
+            QMessageBox.warning(self, "Invalid Input", "Please enter a broker host.")
+            return
+        
+        self.connection_status.setText("🔄 Testing...")
+        self.connection_status.setStyleSheet("padding: 5px; background: #FFF9C4; border-radius: 3px;")
+        QApplication.processEvents()
+        
+        # Test connection using SDK controller's MQTT client
+        try:
+            from mqtt_client import RFIDMQTTClient
+            test_client = RFIDMQTTClient(
+                broker_host=broker_host,
+                broker_port=broker_port,
+                client_id='test_client',
+                keepalive=10,
+                username=self.username.text() if self.username.text() else None,
+                password=self.password.text() if self.password.text() else None
+            )
+            test_client.setup()
+            success = test_client.connect()
+            
+            if success:
+                # Wait briefly for connection
+                import time
+                time.sleep(0.5)
+                test_client.disconnect()
+                
+                self.connection_status.setText("✅ Connected")
+                self.connection_status.setStyleSheet("padding: 5px; background: #C8E6C9; border-radius: 3px;")
+                QMessageBox.information(
+                    self,
+                    "Connection Successful",
+                    f"Successfully connected to MQTT broker at {broker_host}:{broker_port}"
+                )
+            else:
+                self.connection_status.setText("❌ Failed")
+                self.connection_status.setStyleSheet("padding: 5px; background: #FFCDD2; border-radius: 3px;")
+                QMessageBox.warning(
+                    self,
+                    "Connection Failed",
+                    f"Could not connect to MQTT broker at {broker_host}:{broker_port}\n\n"
+                    "Please check:\n"
+                    "  • Broker is running\n"
+                    "  • Host and port are correct\n"
+                    "  • Network firewall allows connection\n"
+                    "  • Authentication credentials (if required)"
+                )
+        except Exception as e:
+            self.connection_status.setText("❌ Error")
+            self.connection_status.setStyleSheet("padding: 5px; background: #FFCDD2; border-radius: 3px;")
+            QMessageBox.critical(
+                self,
+                "Connection Error",
+                f"Error testing connection:\n\n{str(e)}"
+            )
+    
+    def _apply_settings(self):
+        """Apply settings without closing"""
+        # Update configuration
+        self.config.set('mqtt_publish_enabled', self.enable_mqtt.isChecked())
+        self.config.set('mqtt_publish_topic', self.publish_topic.text())
+        self.config.set('broker_host', self.broker_host.text())
+        self.config.set('broker_port', self.broker_port.value())
+        self.config.set('username', self.username.text())
+        self.config.set('password', self.password.text())
+        
+        # Apply to SDK controller
+        if self.enable_mqtt.isChecked():
+            broker_config = {
+                'host': self.broker_host.text(),
+                'port': self.broker_port.value(),
+                'username': self.username.text() if self.username.text() else None,
+                'password': self.password.text() if self.password.text() else None
+            }
+            self.sdk_controller.enable_mqtt_publish(True, broker_config)
+            
+            QMessageBox.information(
+                self,
+                "Settings Applied",
+                "✅ MQTT publishing enabled!\n\n"
+                f"Broker: {self.broker_host.text()}:{self.broker_port.value()}\n"
+                f"Topic: {self.publish_topic.text()}\n\n"
+                "Tag data will now be published to the MQTT broker."
+            )
+        else:
+            self.sdk_controller.enable_mqtt_publish(False)
+            
+            QMessageBox.information(
+                self,
+                "Settings Applied",
+                "⚫ MQTT publishing disabled.\n\n"
+                "Tag data will only be stored locally."
+            )
+    
+    def _save_and_close(self):
+        """Save settings and close dialog"""
+        self._apply_settings()
+        self.config.save()
+        self.accept()

@@ -1,4 +1,5 @@
 {
+  "version": "1.0.3",
   "broker_host": "127.0.0.1",
   "broker_port": 1883,
   "topics": [
@@ -12,12 +13,14 @@
   "ui_settings": {
     "refresh_rate_ms": 100,
     "max_display_rows": 1000,
-    "window_title": "RFID Reader SDK v1.0.2"
+    "window_title": "RFID Reader SDK v1.0.3"
   },
   "reading_active": true,
-  "reader_mode": "multiple",
-  "mqtt_publish_enabled": true,
+  "reader_mode": "single",
+  "mqtt_publish_enabled": false,
   "mqtt_publish_topic": "rfid/data/tags",
   "mqtt_command_topic": "rfid/commands/#",
-  "hardware_source": "mqtt"
+  "hardware_source": "tcp",
+  "tcp_ip_address": "192.168.1.100",
+  "tcp_port": 8088
 }

@@ -8,7 +8,14 @@ import threading
 import time
 from typing import Optional, Callable
 from PyQt6.QtCore import QObject, pyqtSignal
-from decoder import decode_tag_data, TagData
+
+# Flexible imports to handle both relative and absolute paths
+try:
+    from decoder import decode_tag_data, TagData
+    from protocols.seuic_protocol import SEUICProtocol, SEUIC_UF3S_VENDOR_ID, SEUIC_UF3S_PRODUCT_ID
+except ModuleNotFoundError:
+    from src.decoder import decode_tag_data, TagData
+    from src.protocols.seuic_protocol import SEUICProtocol, SEUIC_UF3S_VENDOR_ID, SEUIC_UF3S_PRODUCT_ID
 
 
 class USBClient(QObject):
@@ -30,11 +37,20 @@ class USBClient(QObject):
         self._stop_event = threading.Event()
         self._tag_callback: Optional[Callable] = None
         
-        # USB device identifiers (update these for your specific reader)
-        self.vendor_id = 0x1234  # Replace with actual vendor ID
-        self.product_id = 0x5678  # Replace with actual product ID
+        # USB device identifiers for SEUIC UF3-S
+        self.vendor_id = SEUIC_UF3S_VENDOR_ID  # 0x0525
+        self.product_id = SEUIC_UF3S_PRODUCT_ID  # 0xA4A7
         
-        print("[USB] USB client initialized")
+        # USB endpoint configuration
+        self.endpoint_in = 0x81  # Default IN endpoint
+        self.endpoint_out = 0x01  # Default OUT endpoint
+        self.interface = 0  # Default interface
+        
+        # SEUIC protocol handler
+        self.protocol = SEUICProtocol(data_format=SEUICProtocol.FORMAT_BINARY)
+        self.use_seuic_protocol = True
+        
+        print(f"[USB] USB client initialized for SEUIC UF3-S (VID:{hex(self.vendor_id)}, PID:{hex(self.product_id)})")
     
     def set_tag_callback(self, callback: Callable):
         """
@@ -45,9 +61,76 @@ class USBClient(QObject):
         """
         self._tag_callback = callback
     
-    def connect(self) -> bool:
+    @staticmethod
+    def list_available_devices():
+        """
+        Detect and list available USB RFID devices
+        
+        Returns:
+            List of dictionaries containing device information
+        """
+        try:
+            import usb.core
+            
+            devices = []
+            
+            # Find all USB devices
+            all_devices = usb.core.find(find_all=True)
+            
+            for dev in all_devices:
+                try:
+                    # Try to get device info (some may fail due to permissions)
+                    vendor_id = dev.idVendor
+                    product_id = dev.idProduct
+                    
+                    # Try to get manufacturer and product strings
+                    try:
+                        manufacturer = usb.util.get_string(dev, dev.iManufacturer) if dev.iManufacturer else "Unknown"
+                        product = usb.util.get_string(dev, dev.iProduct) if dev.iProduct else "Unknown"
+                    except:
+                        manufacturer = "Unknown"
+                        product = "Unknown"
+                    
+                    # Check if this is a known RFID reader vendor
+                    is_rfid = (
+                        vendor_id == SEUIC_UF3S_VENDOR_ID or
+                        "rfid" in manufacturer.lower() or
+                        "rfid" in product.lower() or
+                        "reader" in product.lower()
+                    )
+                    
+                    if is_rfid:
+                        device_info = {
+                            'vendor_id': vendor_id,
+                            'product_id': product_id,
+                            'manufacturer': manufacturer,
+                            'product': product,
+                            'bus': dev.bus,
+                            'address': dev.address,
+                            'port': dev.port_number if hasattr(dev, 'port_number') else None
+                        }
+                        devices.append(device_info)
+                        print(f"[USB] Found device: {manufacturer} {product} (VID:{hex(vendor_id)}, PID:{hex(product_id)})")
+                    
+                except Exception as e:
+                    continue
+            
+            return devices
+            
+        except ImportError:
+            print("[USB] pyusb not installed. Install with: pip install pyusb")
+            return []
+        except Exception as e:
+            print(f"[USB] Error listing devices: {e}")
+            return []
+    
+    def connect(self, vendor_id: int = None, product_id: int = None) -> bool:
         """
         Connect to USB RFID reader hardware
+        
+        Args:
+            vendor_id: USB Vendor ID (optional, uses default if not provided)
+            product_id: USB Product ID (optional, uses default if not provided)
         
         Returns:
             True if connection successful, False otherwise
@@ -56,30 +139,65 @@ class USBClient(QObject):
             print("[USB] Already connected")
             return True
         
+        # Use provided IDs or defaults
+        vid = vendor_id if vendor_id is not None else self.vendor_id
+        pid = product_id if product_id is not None else self.product_id
+        
         try:
             import usb.core
             import usb.util
             
+            print(f"[USB] Searching for device (VID:{hex(vid)}, PID:{hex(pid)})...")
+            
             # Find USB device
-            self._device = usb.core.find(idVendor=self.vendor_id, idProduct=self.product_id)
+            self._device = usb.core.find(idVendor=vid, idProduct=pid)
             
             if self._device is None:
-                error_msg = "⚠️ USB connection failed — No device detected or unavailable port."
+                # Try to list available devices to help with debugging
+                devices = self.list_available_devices()
+                if devices:
+                    device_list = "\n".join([f"  • {d['manufacturer']} {d['product']} (VID:{hex(d['vendor_id'])}, PID:{hex(d['product_id'])})" for d in devices])
+                    error_msg = f"⚠️ USB connection failed — Device not found.\n\nAvailable RFID devices:\n{device_list}"
+                else:
+                    error_msg = "⚠️ USB connection failed — No RFID device detected. Check USB connection and permissions."
+                
                 print(f"[USB] {error_msg}")
                 self.error_occurred.emit("USB Error", error_msg)
                 self.connection_status_changed.emit(False, error_msg)
                 return False
             
+            # Get device info
+            try:
+                manufacturer = usb.util.get_string(self._device, self._device.iManufacturer) if self._device.iManufacturer else "Unknown"
+                product = usb.util.get_string(self._device, self._device.iProduct) if self._device.iProduct else "Unknown"
+                print(f"[USB] Found device: {manufacturer} {product}")
+            except:
+                manufacturer = "Unknown"
+                product = "Unknown"
+            
             # Detach kernel driver if necessary (Linux)
             try:
-                if self._device.is_kernel_driver_active(0):
-                    self._device.detach_kernel_driver(0)
-            except:
-                pass  # Not applicable on Windows
+                if self._device.is_kernel_driver_active(self.interface):
+                    print(f"[USB] Detaching kernel driver from interface {self.interface}")
+                    self._device.detach_kernel_driver(self.interface)
+            except Exception as e:
+                # Not applicable on Windows or if driver not active
+                if "not found" not in str(e).lower():
+                    print(f"[USB] Kernel driver detach note: {e}")
             
             # Set configuration
             try:
+                print("[USB] Setting device configuration...")
                 self._device.set_configuration()
+                
+                # Claim interface
+                try:
+                    print(f"[USB] Claiming interface {self.interface}...")
+                    usb.util.claim_interface(self._device, self.interface)
+                except Exception as claim_error:
+                    print(f"[USB] Interface claim note: {claim_error}")
+                    # Continue anyway - some systems auto-claim
+                
             except usb.core.USBError as e:
                 error_msg = f"⚠️ USB connection failed — Device configuration error: {str(e)}"
                 print(f"[USB] {error_msg}")
@@ -87,8 +205,16 @@ class USBClient(QObject):
                 self.connection_status_changed.emit(False, error_msg)
                 return False
             
+            # Validate device is ready
+            if not self._validate_device():
+                error_msg = "⚠️ USB connection failed — Device validation failed"
+                print(f"[USB] {error_msg}")
+                self.error_occurred.emit("USB Error", error_msg)
+                self.connection_status_changed.emit(False, error_msg)
+                return False
+            
             self._is_connected = True
-            success_msg = "🟢 Connected (USB)"
+            success_msg = f"🟢 Connected (USB: {manufacturer} {product})"
             print(f"[USB] {success_msg}")
             self.connection_status_changed.emit(True, success_msg)
             
@@ -111,6 +237,26 @@ class USBClient(QObject):
             self.connection_status_changed.emit(False, error_msg)
             return False
     
+    def _validate_device(self) -> bool:
+        """
+        Validate that the USB device is properly initialized
+        
+        Returns:
+            True if device is valid and ready
+        """
+        try:
+            # Check device has valid configuration
+            if self._device.get_active_configuration() is None:
+                print("[USB] Validation failed: No active configuration")
+                return False
+            
+            print("[USB] Device validation successful")
+            return True
+            
+        except Exception as e:
+            print(f"[USB] Device validation error: {e}")
+            return False
+    
     def disconnect(self):
         """Disconnect from USB device"""
         if not self._is_connected:
@@ -121,13 +267,25 @@ class USBClient(QObject):
         # Stop reading thread
         self._stop_reading_thread()
         
-        # Release device
+        # Release device resources
         if self._device:
             try:
                 import usb.util
+                
+                # Release interface
+                try:
+                    usb.util.release_interface(self._device, self.interface)
+                    print(f"[USB] Interface {self.interface} released")
+                except:
+                    pass
+                
+                # Dispose resources
                 usb.util.dispose_resources(self._device)
-            except:
-                pass
+                print("[USB] Device resources disposed")
+                
+            except Exception as e:
+                print(f"[USB] Error during disconnect: {e}")
+            
             self._device = None
         
         self._is_connected = False
@@ -166,16 +324,17 @@ class USBClient(QObject):
         while not self._stop_event.is_set() and self._is_connected:
             try:
                 # Read data from USB endpoint
-                # Adjust endpoint address (0x81) for your specific reader
-                endpoint = 0x81
                 timeout = 1000  # 1 second timeout
                 
                 try:
-                    data = self._device.read(endpoint, 64, timeout=timeout)
+                    data = self._device.read(self.endpoint_in, 64, timeout=timeout)
                     
                     if data and len(data) > 0:
-                        # Parse USB data and convert to tag data
-                        tag_data = self._parse_usb_data(bytes(data))
+                        # Parse USB data
+                        if self.use_seuic_protocol:
+                            tag_data = self.protocol.parse_tag_data(bytes(data))
+                        else:
+                            tag_data = self._parse_usb_data(bytes(data))
                         
                         if tag_data:
                             # Emit signal
@@ -188,6 +347,13 @@ class USBClient(QObject):
                 except Exception as read_error:
                     if "timeout" not in str(read_error).lower():
                         print(f"[USB] Read error: {read_error}")
+                        # Check if device is still connected
+                        if "device" in str(read_error).lower() or "no such" in str(read_error).lower():
+                            error_msg = "⚠️ USB device disconnected"
+                            print(f"[USB] {error_msg}")
+                            self.error_occurred.emit("USB Error", error_msg)
+                            self._is_connected = False
+                            break
                 
             except Exception as e:
                 print(f"[USB] Loop error: {e}")
@@ -240,6 +406,71 @@ class USBClient(QObject):
         except Exception as e:
             print(f"[USB] Parse error: {e}")
             return None
+    
+    def write_command(self, command_bytes: bytes) -> bool:
+        """
+        Write command to USB device (SEUIC specific)
+        
+        Args:
+            command_bytes: Binary command bytes
+        
+        Returns:
+            True if successful
+        """
+        if not self._is_connected or not self._device:
+            print("[USB] Cannot write: Not connected")
+            return False
+        
+        try:
+            self._device.write(self.endpoint_out, command_bytes)
+            print(f"[USB] Command sent: {command_bytes.hex()}")
+            return True
+        except Exception as e:
+            print(f"[USB] Write error: {e}")
+            self.error_occurred.emit("USB Error", f"Failed to send command: {str(e)}")
+            return False
+    
+    def start_inventory(self, antenna_mask: int = 0xFF) -> bool:
+        """
+        Start RFID tag inventory (SEUIC specific)
+        
+        Args:
+            antenna_mask: Bitmask for antennas (0xFF = all 8 channels)
+        
+        Returns:
+            True if successful
+        """
+        if self.use_seuic_protocol:
+            cmd = self.protocol.build_start_inventory_command(antenna_mask)
+            return self.write_command(cmd)
+        return False
+    
+    def stop_inventory(self) -> bool:
+        """
+        Stop RFID tag inventory (SEUIC specific)
+        
+        Returns:
+            True if successful
+        """
+        if self.use_seuic_protocol:
+            cmd = self.protocol.build_stop_inventory_command()
+            return self.write_command(cmd)
+        return False
+    
+    def set_rf_power(self, power_dbm: int = 30) -> bool:
+        """
+        Set RF power (SEUIC specific)
+        
+        Args:
+            power_dbm: RF power in dBm (0-33)
+        
+        Returns:
+            True if successful
+        """
+        if self.use_seuic_protocol:
+            cmd = self.protocol.build_set_power_command(power_dbm)
+            return self.write_command(cmd)
+        return False
     
     @property
     def is_connected(self) -> bool:

@@ -145,9 +145,94 @@ class MainWindow(QMainWindow):
             }
         """)
         
-        # Set initial connection values
-        self.ui.mqttHostInput.setText(self.config.broker_host)
-        self.ui.mqttPortInput.setText(str(self.config.broker_port))
+        # Set initial connection values (these will be hidden/removed)
+        if hasattr(self.ui, 'mqttHostInput'):
+            self.ui.mqttHostInput.setText(self.config.broker_host)
+        if hasattr(self.ui, 'mqttPortInput'):
+            self.ui.mqttPortInput.setText(str(self.config.broker_port))
+        
+        # Add TCP/IP UI elements dynamically
+        self._setup_tcp_ui()
+        
+        # Hide MQTT controls from connection group (will be moved to Network Settings)
+        self._reorganize_connection_panel()
+    
+    def _setup_tcp_ui(self):
+        """Setup TCP/IP UI elements dynamically (v1.0.3)"""
+        from PyQt6.QtWidgets import QRadioButton, QLineEdit, QHBoxLayout, QLabel
+        
+        try:
+            # Create TCP/IP radio button
+            self.ui.radioTCP = QRadioButton("TCP/IP Connection", self.ui.connectionGroup)
+            
+            # Add after USB radio button
+            self.ui.verticalLayout_connection.insertWidget(2, self.ui.radioTCP)
+            
+            # Create IP address input layout
+            tcp_layout = QHBoxLayout()
+            
+            # IP Address
+            ip_label = QLabel("IP:", self.ui.connectionGroup)
+            self.ui.tcpIPInput = QLineEdit(self.ui.connectionGroup)
+            self.ui.tcpIPInput.setPlaceholderText("192.168.0.100")
+            self.ui.tcpIPInput.setText(self.config.get('tcp_ip_address', '192.168.0.100'))
+            self.ui.tcpIPInput.setMinimumWidth(120)
+            
+            # Port
+            port_label = QLabel("Port:", self.ui.connectionGroup)
+            self.ui.tcpPortInput = QLineEdit(self.ui.connectionGroup)
+            self.ui.tcpPortInput.setPlaceholderText("5084")
+            self.ui.tcpPortInput.setText(str(self.config.get('tcp_port', 5084)))
+            self.ui.tcpPortInput.setMaximumWidth(60)
+            
+            tcp_layout.addWidget(ip_label)
+            tcp_layout.addWidget(self.ui.tcpIPInput)
+            tcp_layout.addWidget(port_label)
+            tcp_layout.addWidget(self.ui.tcpPortInput)
+            
+            self.ui.verticalLayout_connection.insertLayout(3, tcp_layout)
+            
+            # Connect radio button toggle to enable/disable inputs
+            self.ui.radioTCP.toggled.connect(self._on_tcp_radio_toggled)
+            
+            # Set initial state
+            hardware_source = self.config.get('hardware_source', 'serial')
+            if hardware_source == 'tcp':
+                self.ui.radioTCP.setChecked(True)
+            
+            print("[Debug] TCP/IP UI elements added successfully")
+            
+        except Exception as e:
+            print(f"[Error] Failed to setup TCP/IP UI: {e}")
+            import traceback
+            traceback.print_exc()
+    
+    def _reorganize_connection_panel(self):
+        """Hide MQTT controls from hardware connection panel (v1.0.3)"""
+        try:
+            # Remove MQTT radio button and inputs from connection panel
+            # MQTT is now network layer only - accessible via Settings menu
+            if hasattr(self.ui, 'radioMQTT'):
+                self.ui.radioMQTT.setVisible(False)
+            if hasattr(self.ui, 'mqttHostInput'):
+                self.ui.mqttHostInput.setVisible(False)
+            if hasattr(self.ui, 'mqttPortInput'):
+                self.ui.mqttPortInput.setVisible(False)
+            
+            # Update connection group title
+            self.ui.connectionGroup.setTitle("Hardware Connection")
+            
+            print("[Debug] Connection panel reorganized - MQTT moved to network settings")
+            
+        except Exception as e:
+            print(f"[Warning] Could not reorganize connection panel: {e}")
+    
+    def _on_tcp_radio_toggled(self, checked: bool):
+        """Enable/disable TCP/IP inputs when radio button is toggled"""
+        if hasattr(self.ui, 'tcpIPInput'):
+            self.ui.tcpIPInput.setEnabled(checked)
+        if hasattr(self.ui, 'tcpPortInput'):
+            self.ui.tcpPortInput.setEnabled(checked)
     
     def _setup_status_bar(self):
         """Setup permanent status bar widgets"""
@@ -185,12 +270,14 @@ class MainWindow(QMainWindow):
             icons = {
                 'mqtt': '🌐',
                 'serial': '🔌',
-                'usb': '🔗'
+                'usb': '🔗',
+                'tcp': '🌐'
             }
             colors = {
                 'mqtt': '#4CAF50',
                 'serial': '#2196F3',
-                'usb': '#FF9800'
+                'usb': '#FF9800',
+                'tcp': '#9C27B0'
             }
             
             icon = icons.get(conn_type.lower(), '●')
@@ -269,6 +356,17 @@ class MainWindow(QMainWindow):
         # Menu actions - Settings
         self.ui.actionGeneralSettings.triggered.connect(self._show_general_settings)
         
+        # Add Network Settings menu item (v1.0.3 - MQTT publishing)
+        if hasattr(self.ui, 'menuSetting'):
+            action_network_settings = QAction("Network Settings (MQTT Publishing)", self)
+            action_network_settings.triggered.connect(self._show_network_settings)
+            actions = self.ui.menuSetting.actions()
+            if len(actions) > 0:
+                self.ui.menuSetting.insertAction(actions[0], action_network_settings)
+                self.ui.menuSetting.insertSeparator(actions[0])
+            else:
+                self.ui.menuSetting.addAction(action_network_settings)
+        
         # Add Reader Configuration menu item if not exists
         if hasattr(self.ui, 'menuSetting'):
             # Find the Settings menu and add Reader Configuration action
@@ -276,19 +374,10 @@ class MainWindow(QMainWindow):
             action_reader_config.triggered.connect(self._show_reader_config)
             # Insert after General Settings
             actions = self.ui.menuSetting.actions()
-            if len(actions) > 1:
-                self.ui.menuSetting.insertAction(actions[1], action_reader_config)
+            if len(actions) > 2:
+                self.ui.menuSetting.insertAction(actions[2], action_reader_config)
             else:
                 self.ui.menuSetting.addAction(action_reader_config)
-            
-            # Add MQTT Publish toggle (for middleware mode)
-            action_mqtt_publish = QAction("Enable MQTT Publish", self)
-            action_mqtt_publish.setCheckable(True)
-            action_mqtt_publish.setChecked(self.sdk_controller.mqtt_publish_enabled)
-            action_mqtt_publish.triggered.connect(self._toggle_mqtt_publish)
-            self.ui.menuSetting.addSeparator()
-            self.ui.menuSetting.addAction(action_mqtt_publish)
-            self.action_mqtt_publish = action_mqtt_publish  # Keep reference for updates
         
         self.ui.action2Channel.triggered.connect(lambda: self._show_uhf_settings(2))
         self.ui.action4Channel.triggered.connect(lambda: self._show_uhf_settings(4))
@@ -519,21 +608,22 @@ class MainWindow(QMainWindow):
     # ========== CONNECTION METHODS ==========
     
     def _auto_connect(self):
-        """Auto-connect to MQTT on startup"""
-        if self.ui.radioMQTT.isChecked() and not self.is_connected:
-            self._connect_mqtt()
+        """Auto-connect on startup based on hardware_source config"""
+        # v1.0.3: MQTT is network layer only, not hardware connection
+        # Auto-connect disabled - user must manually connect
+        pass
     
     def _toggle_connection(self):
-        """Toggle connection based on selected type"""
+        """Toggle connection based on selected type (v1.0.3 updated)"""
         if self.is_connected:
             self._disconnect()
         else:
-            if self.ui.radioMQTT.isChecked():
-                self._connect_mqtt()
-            elif self.ui.radioSerial.isChecked():
+            if self.ui.radioSerial.isChecked():
                 self._connect_serial()
             elif self.ui.radioUSB.isChecked():
                 self._connect_usb()
+            elif hasattr(self.ui, 'radioTCP') and self.ui.radioTCP.isChecked():
+                self._connect_tcp()
     
     def _connect_mqtt(self):
         """Connect to MQTT broker"""
@@ -652,6 +742,56 @@ class MainWindow(QMainWindow):
                                f"Looking for: VID={hex(vendor_id) if vendor_id else 'any'}, "
                                f"PID={hex(product_id) if product_id else 'any'}")
     
+    def _connect_tcp(self):
+        """Connect via TCP/IP (Hardware Middleware Mode) - v1.0.3"""
+        from PyQt6.QtWidgets import QMessageBox
+        
+        # Get IP and port from inputs
+        ip_address = self.ui.tcpIPInput.text().strip()
+        port_text = self.ui.tcpPortInput.text().strip()
+        
+        # Validate inputs
+        if not ip_address:
+            QMessageBox.warning(self, "Invalid Input", "Please enter an IP address.")
+            return
+        
+        try:
+            port = int(port_text)
+            if port < 1 or port > 65535:
+                raise ValueError("Port out of range")
+        except ValueError:
+            QMessageBox.warning(self, "Invalid Port", "Please enter a valid port number (1-65535).")
+            return
+        
+        # Connect via SDK controller with SEUIC JSON protocol (SeUIC UF3-S uses JSON/ASCII, not R2000 binary)
+        success = self.sdk_controller.connect_tcp(ip_address, port, protocol='seuic')
+        
+        if success:
+            self.is_connected = True
+            self.start_time = time.time()
+            self.work_time_timer.start(1000)
+            
+            self.ui.btnConnect.setText("Disconnect")
+            self.ui.btnConnect.setStyleSheet("QPushButton { background: #f44336; }")
+            self.ui.tcpIPInput.setEnabled(False)
+            self.ui.tcpPortInput.setEnabled(False)
+            self.ui.statusbar.showMessage(f"Connected to TCP/IP {ip_address}:{port}", 3000)
+            
+            # Update persistent status bar
+            self._update_status_bar_connection(True, 'tcp', f"{ip_address}:{port}")
+            
+            # Auto-start reading
+            if self.config.reading_active:
+                self._start_reading()
+        else:
+            QMessageBox.critical(self, "Connection Failed", 
+                               f"Failed to connect to reader at {ip_address}:{port}.\n\n"
+                               "Please check:\n"
+                               "  • Reader is powered on\n"
+                               "  • IP address and port are correct\n"
+                               "  • Reader and PC are on same network\n"
+                               "  • Firewall allows connection")
+    
     def _disconnect(self):
         """Disconnect from current connection"""
         # Use SDK controller for disconnection
@@ -662,8 +802,17 @@ class MainWindow(QMainWindow):
         
         self.ui.btnConnect.setText("Connect")
         self.ui.btnConnect.setStyleSheet("")  # Reset to default style
-        self.ui.mqttHostInput.setEnabled(True)
-        self.ui.mqttPortInput.setEnabled(True)
+        
+        # Re-enable connection inputs based on current selection
+        if hasattr(self.ui, 'mqttHostInput'):
+            self.ui.mqttHostInput.setEnabled(True)
+        if hasattr(self.ui, 'mqttPortInput'):
+            self.ui.mqttPortInput.setEnabled(True)
+        if hasattr(self.ui, 'tcpIPInput'):
+            self.ui.tcpIPInput.setEnabled(True)
+        if hasattr(self.ui, 'tcpPortInput'):
+            self.ui.tcpPortInput.setEnabled(True)
+        
         self.ui.statusbar.showMessage("Disconnected", 3000)
         
         # Update persistent status bar
@@ -1102,6 +1251,16 @@ class MainWindow(QMainWindow):
     
     # ========== MENU ACTIONS - SETTINGS ==========
     
+    def _show_network_settings(self):
+        """Show Network Settings dialog for MQTT publishing (v1.0.3)"""
+        from .settings_dialogs import NetworkSettingsDialog
+        
+        dialog = NetworkSettingsDialog(self, self.sdk_controller, self.config)
+        if dialog.exec():
+            # Settings applied successfully
+            if self.logger:
+                self.logger.success_gui("Network settings updated")
+    
     def _show_general_settings(self):
         """Show general settings dialog"""
         dialog = GeneralSettingsDialog(self)
@@ -1183,7 +1342,39 @@ class MainWindow(QMainWindow):
             
             <h2 style="color: #333;">📋 Version History</h2>
             
-            <h3 style="color: #4CAF50; margin-top: 20px;">🚀 Version 1.0.2 (Current)</h3>
+            <h3 style="color: #4CAF50; margin-top: 20px;">🎆 Version 1.0.3 (Current)</h3>
+            <p><i>Release Date: January 2025</i></p>
+            <h4 style="color: #555; margin-top: 15px;">🌐 Network & Connectivity</h4>
+            <ul style="line-height: 1.8;">
+                <li><b>TCP/IP Connection Module</b> - Direct Ethernet connection to RFID readers via IP address</li>
+                <li><b>Configurable Serial COM</b> - Baud rate, parity, and stop bits configuration</li>
+                <li><b>Auto-Reconnection Logic</b> - Automatic reconnection for Serial COM and TCP/IP</li>
+                <li><b>Enhanced USB Detection</b> - Improved device detection and validation</li>
+                <li><b>TCP Keep-Alive</b> - Persistent TCP connections with keep-alive packets</li>
+                <li><b>MQTT Network Settings</b> - MQTT moved to Network Settings panel (publish-only mode)</li>
+            </ul>
+            
+            <h4 style="color: #555; margin-top: 15px;">📦 Database & Session Management</h4>
+            <ul style="line-height: 1.8;">
+                <li><b>Session Tracking</b> - New read_sessions table for session management</li>
+                <li><b>Reader Configuration Storage</b> - Store connection details and reader settings</li>
+                <li><b>System Logging</b> - Database-backed system event logging</li>
+                <li><b>Database Migration Script</b> - Safe upgrade from v1.0.2 with data preservation</li>
+                <li><b>Session Statistics</b> - Track successful/failed reads per session</li>
+                <li><b>Multi-Reader Support</b> - Database schema for multiple reader configurations</li>
+            </ul>
+            
+            <h4 style="color: #555; margin-top: 15px;">🛠️ Architecture & Performance</h4>
+            <ul style="line-height: 1.8;">
+                <li><b>Unified Tag Routing</b> - Centralized tag processing through SDKController</li>
+                <li><b>Enhanced Protocol Support</b> - Improved SEUIC UF3-S reader integration</li>
+                <li><b>Persistent Connections</b> - Connection state management and recovery</li>
+                <li><b>Domain-Specific Logging</b> - Component-specific log methods (Serial, USB, TCP, MQTT)</li>
+                <li><b>Connection Callbacks</b> - Event callbacks for connection loss and recovery</li>
+                <li><b>Hardware/Network Layer Separation</b> - Clear separation between physical and network layers</li>
+            </ul>
+            
+            <h3 style="color: #2196F3; margin-top: 20px;">📦 Version 1.0.2</h3>
             <p><i>Release Date: January 2025</i></p>
             <ul style="line-height: 1.8;">
                 <li><b>Enhanced Logging System</b> - Daily rotating log files with 30-day retention</li>
@@ -1198,7 +1389,7 @@ class MainWindow(QMainWindow):
                 <li><b>Improved Export Menu</b> - Quick access via Ctrl+E with CSV/Excel/PDF options</li>
             </ul>
             
-            <h3 style="color: #2196F3; margin-top: 20px;">📦 Version 1.0.1</h3>
+            <h3 style="color: #FF9800; margin-top: 20px;">📦 Version 1.0.1</h3>
             <p><i>Release Date: January 2025</i></p>
             <ul style="line-height: 1.8;">
                 <li><b>Start/Stop Read Controls</b> - Manual control over tag reading with visual status indicators</li>
@@ -1210,7 +1401,7 @@ class MainWindow(QMainWindow):
                 <li><b>Enhanced Error Handling</b> - Better error reporting and user feedback</li>
             </ul>
             
-            <h3 style="color: #FF9800; margin-top: 20px;">📦 Version 1.0.0 (Initial Release)</h3>
+            <h3 style="color: #9C27B0; margin-top: 20px;">📦 Version 1.0.0 (Initial Release)</h3>
             <p><i>Release Date: December 2024</i></p>
             <ul style="line-height: 1.8;">
                 <li><b>Multi-Connection Support</b> - MQTT, Serial COM, and USB connection options</li>

@@ -45,7 +45,7 @@ cd "C:\Users\Bing\Documents\Work_Khairul\Fixmount Project\RFID_SDK"
 
 **Step 2**: Link local repo to GitHub
 ```powershell
-.\git_automation.ps1 -Action push -RemoteURL "https://github.com/YOUR_USERNAME/RFID_FixedMount_SDK.git"
+.\git_automation.ps1 -Action push -RemoteURL "https://github.com/KhairulAnuar11/RFID_FixedMount_SDK.git"
 ```
 
 Replace `YOUR_USERNAME` with your GitHub username.
