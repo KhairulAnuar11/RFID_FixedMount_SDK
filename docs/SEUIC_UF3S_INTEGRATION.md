@@ -436,3 +436,46 @@ Your SEUIC AutoID UF3-S 8-channel reader now has full backend support for both S
 **Last Updated**: January 2025  
 **SDK Version**: 1.0.2  
 **Reader Model**: SEUIC AutoID UF3-S
+
+# SEUIC UF3-S Integration
+
+## Supported Features
+1. **ISO 18000-6C Compliance**: Fully supported.
+2. **Frequency Configuration**: Supports 840–960 MHz with validation.
+3. **FHSS and Fixed Frequency**: Configurable via `enable_fhss` and `disable_fhss`.
+4. **Output Power Adjustment**: Supports 0–33 dBm with validation.
+5. **Antenna Configuration**: Supports up to 8 antennas.
+6. **Operation Modes**: Supports response and real-time modes.
+7. **Tag Caching**: Query and clear tag cache.
+
+## Usage Examples
+
+### Set Frequency
+```python
+protocol.set_region("US", 902)
+```
+
+### Enable FHSS
+```python
+protocol.enable_fhss()
+```
+
+### Set Output Power
+```python
+protocol.set_power(30)
+```
+
+### Set Operation Mode
+```python
+protocol.set_operation_mode("response")
+```
+
+### Query Tag Cache
+```python
+protocol.query_tag_cache()
+```
+
+### Clear Tag Cache
+```python
+protocol.clear_tag_cache()
+```
